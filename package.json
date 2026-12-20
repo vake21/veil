@@ -1,7 +1,7 @@
 {
   "name": "veil",
   "productName": "Veil",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Veil: an easy wallet for zSide, the private sidechain of eCash",
   "main": "main.js",
   "private": true,

@@ -95,7 +95,9 @@ const txidOf = (tx, network) => Buffer.from(blake3(Buffer.concat([u32(tx.inputs.
  * kind: send | shield | unshield | withdraw.  data: the last snapshot of the wallet.
  */
 function plan(kind, a, data, network = 'mainnet') {
-  const fee = toSats(a.fee, a.feeUnit), to = String(a.to ?? '').trim(), pub = data.coins.filter((c) => c.type === 'Public' && c.ready), priv = data.coins.filter((c) => c.type === 'Private' && !c.wait);
+  const to = String(a.to ?? '').trim(), fixed = kind === 'shield' || kind === 'unshield' || (kind === 'send' && isPrivate(to));
+  // Anything with private coins always pays zSide's standard fee: the fee is public, so any other would stand out
+  const fee = fixed ? FEE : toSats(a.fee, a.feeUnit), pub = data.coins.filter((c) => c.type === 'Public' && c.ready), priv = data.coins.filter((c) => c.type === 'Private' && !c.wait);
   const picked = a.coins?.length ? pub.filter((c) => a.coins.includes(c.key)) : null, toPrivate = kind === 'send' && isPrivate(to), usesPrivate = toPrivate || kind === 'unshield';
   const from = usesPrivate ? priv : kind === 'withdraw' ? picked || [] : kind === 'send' && picked ? picked : pub, avail = sum(from), mainFee = kind === 'withdraw' ? MAIN_FEE : 0, extra = (fee || 0) + mainFee;
   const amount = a.max ? Math.max(0, avail - extra) : toSats(a.amount, a.unit), r = { kind, to, amount, fee, mainFee, avail, usesPrivate, picked: picked?.length || 0, coins: [], change: 0, error: '', warnings: [], label: String(a.label ?? '').trim().slice(0, 500) };
@@ -118,7 +120,6 @@ function plan(kind, a, data, network = 'mainnet') {
     else r.coins = picked || choose(pub, need);
     r.change = sum(r.coins) - need; if (r.change < 0 || !r.coins.length) return fail('The wallet could not find coins for this amount.');
   } else if (sum(priv.filter((c) => c.ready)) < need) r.warnings.push('Some of your private coins arrived recently. They can be spent 3 zSide blocks after they arrive, so this may have to wait.');
-  if (usesPrivate && fee !== FEE) r.warnings.push('This is not the standard fee. Everyone can see the fee, even on a private payment, so an unusual one makes yours easier to spot. Use 1,000 sats for the best privacy.');
   else if (fee > 32000) r.warnings.push('This fee is much higher than the standard 1,000 sats, and paying more does not make a payment faster.');
   return r;
 }
