@@ -53,7 +53,7 @@ class Session {
   help(hasData) {
     if (!this.own) return hasData ? 'Lost the connection to your zSide node. Showing what was last known.' : 'Your zSide node is not running. Open BitWindow and start zSide, and this wallet will connect by itself.';
     const mode = this.config().mode, r = this.owner.engine.runner;
-    if (r.why === 'enforcer') return mode === 'bitwindow' ? 'Cannot reach eCash through BitWindow. Open BitWindow, or switch to the public server in Settings. This wallet keeps trying.' : mode === 'public' ? 'Cannot reach the public eCash server. Check your internet connection. This wallet keeps trying.' : 'Cannot reach your enforcer. Check its address in Settings. This wallet keeps trying.';
+    if (r.why === 'enforcer') return mode === 'bitwindow' ? 'Cannot reach eCash through BitWindow. Open BitWindow, and this wallet will connect by itself. Or use the public server, which can see your internet address, but not your keys, addresses or balance.' : mode === 'public' ? 'Cannot reach the public eCash server. Check your internet connection. This wallet keeps trying.' : 'Cannot reach your enforcer. Check its address in Settings. This wallet keeps trying.';
     if (r.fails > 2) return 'The zSide node keeps stopping. It said: ' + (r.tail || 'nothing').trim().split('\n').pop().slice(0, 200);
     return '';
   }
@@ -73,10 +73,12 @@ class Session {
   catchingUp(height) { const now = Date.now(), was = this.move; if (height !== was.height) this.move = { height, at: now, jump: was.height >= 0 && (height - was.height > 2 || (was.jump && now - was.at < 15000)) }; return height === 0 || (this.move.jump && now - this.move.at < 15000); }
 
   snapshot() { if (this.leaving && this.own) return Promise.resolve({ waiting: 'Updating\u2026' }); return (this.busy ??= this.look().finally(() => { this.busy = null; })); }
+  // Whether to offer the public server: the user decides, because that server sees their internet address
+  get stuck() { return this.own && this.owner.engine.runner.why === 'enforcer' && this.config().mode !== 'public'; }
   async look() {
     const w = this.wallet, e = this.owner.engine;
     if (this.trouble) return { error: 'file', help: this.trouble };
-    if (!this.active) { const help = e.runner.why || e.runner.fails ? this.help() : ''; return help && e.target === this && !e.now ? { error: 'not running', help } : { waiting: e.note || (!e.ready && e.target === this ? this.preparing() : 'Updating\u2026') }; }
+    if (!this.active) { const help = e.runner.why || e.runner.fails ? this.help() : ''; return help && e.target === this && !e.now ? { error: 'not running', help, offer: this.stuck } : { waiting: e.note || (!e.ready && e.target === this ? this.preparing() : 'Updating\u2026') }; }
     try {
       if (!this.own) return { ...(await w.snapshot()), syncing: '' };
       let height = await w.node.rpc('getblockcount'); Runner.seedTaken(this.work); e.runner.why = ''; e.runner.fails = 0;
@@ -93,7 +95,7 @@ class Session {
       const why = say(x); if (this.own && e.runner.fails > 1 && e.runner.why === 'stopped' && !this.refetched) { this.refetched = true; setImmediate(() => e.refetch()); return { waiting: 'Getting blocks this wallet needs\u2026' }; }
       if (why === 'slow') return { waiting: 'Reading the blockchain for this wallet\u2026' };
       if (why !== 'not running') return { error: why, help: 'Could not read the wallet: ' + why };
-      const help = this.help(!!w.last); return help ? { error: why, help } : { waiting: 'Updating\u2026' };
+      const help = this.help(!!w.last); return help ? { error: why, help, offer: this.stuck } : { waiting: 'Updating\u2026' };
     }
   }
   // Coins on addresses the wallet has not made yet are invisible to the node, so make plenty and let it look again
@@ -128,9 +130,9 @@ class Wallets {
     this.file.get('wallets', [{ id: 'bitwindow', name: 'BitWindow', kind: 'bitwindow', open: true }]); this.entry('bitwindow').open = true; this.file.save(); // a closed BitWindow tab is back the next time
     for (const x of fs.existsSync(path.join(home, 'open')) ? fs.readdirSync(path.join(home, 'open')) : []) if (/\.(new|old)$/.test(x)) fs.rmSync(path.join(home, 'open', x), { recursive: true, force: true }); // half done when the app was cut off; the wallet file is whole
     const conn = () => ({ mode: 'bitwindow', ...this.file.get('connection', {}) });
-    this.engine = new Engine({ ...options, enforcer: () => this.addresses(conn()).enforcer, peers: () => (conn().mode === 'bitwindow' ? [options.network === 'regtest' ? '127.0.0.1:24098' : '127.0.0.1:4098'] : []) });
+    this.engine = new Engine({ ...options, enforcer: () => this.addresses(conn()).enforcer, peers: () => (options.network === 'regtest' ? ['127.0.0.1:24098'] : conn().mode === 'bitwindow' ? ['127.0.0.1:4098'] : []) });
   }
-  addresses(c) { return c.mode === 'own' ? c : { zside: ZSIDE, enforcer: c.mode === 'public' ? PUBLIC : this.options.enforcer || LOCAL }; }
+  addresses(c) { return c.mode === 'own' ? c : { zside: ZSIDE, enforcer: c.mode === 'public' ? this.options.publicServer || PUBLIC : this.options.enforcer || LOCAL }; }
   get list() { return this.file.data.wallets; }
   entry(id) { const e = this.list.find((w) => w.id === id); if (!e) throw new Error('No such wallet'); return e; }
   // open: ready to use.  locked: needs its password.  protect: made by version 0.3, has no password or file yet.

@@ -11,7 +11,7 @@
 <sc-if value="{{notice}}"><div role="status" style="background: #12332d; color: #a6ebde; border-radius: 10px; padding: 14px 16px; margin-bottom: 20px">{{notice}}</div></sc-if>
 <sc-if value="{{lostText}}"><div role="alert" style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 14px 16px; margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><span style="flex: 1 1 300px">{{lostText}}</span><button onClick="{{hideLost}}" style="min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">OK</button></div></sc-if>
 <sc-if value="{{syncing}}"><div role="status" style="background: #1d2b3a; color: #bcd9f5; border-radius: 10px; padding: 14px 16px; margin-bottom: 20px">{{syncing}}</div></sc-if>
-<sc-if value="{{problem}}"><div role="alert" style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 14px 16px; margin-bottom: 20px">{{problem}}</div></sc-if>
+<sc-if value="{{problem}}"><div role="alert" style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 14px 16px; margin-bottom: 20px">{{problem}}<sc-if value="{{offer}}"><div style="margin-top: 12px"><button onClick="{{usePublic}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #e8a84a; color: #111; font-weight: 700; cursor: pointer">Use public server</button></div></sc-if></div></sc-if>
 
 <sc-if value="{{isTxs}}">
 <div style="display: flex; flex-direction: column; gap: 20px">

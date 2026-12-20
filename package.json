@@ -1,7 +1,7 @@
 {
   "name": "zside-wallet",
   "productName": "zSide Wallet",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "An easy wallet for zSide, the private sidechain of eCash",
   "main": "main.js",
   "private": true,
