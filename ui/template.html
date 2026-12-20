@@ -276,7 +276,7 @@
 <sc-if value="{{isAddrs}}">
 <div style="display: flex; flex-direction: column; gap: 18px">
 <h1 style="margin: 0; color: #e8a84a; font-size: 26px; line-height: 1.2">Addresses</h1>
-<p style="margin: 0; color: #c4c4c4">The receive lists show your used addresses, then up to 20 unused ones. Click an address to copy it. zSide makes a change address only when a payment needs one.</p>
+<p style="margin: 0; color: #c4c4c4">Each list shows your used addresses, then up to 20 unused ones. zSide has no separate change addresses: change goes to the next new address on the same list. Click an address to copy it.</p>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 24px 20px">
 <sc-for list="{{addrGroups}}" as="g">
 <section style="min-width: 0">
