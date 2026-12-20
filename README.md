@@ -8,13 +8,13 @@ Veil follows the layout of the eCash Nest wallet (based on Sparrow), adapted for
 
 ## What you can do
 
-- **Send and receive.** Pay a public or private zSide address in one step, with a label, a fee slider and a review page before anything is sent. To get paid, Veil shows a fresh address with a QR code, and a button to copy it.
+- **Send and receive.** Pay a public or private zSide address in one step, with a label and a review page before anything is sent. Public payments let you choose the fee; anything with private coins always pays zSide's standard 1,000 sat fee, so it never stands out. To get paid, Veil shows a fresh address with a QR code, and a button to copy it.
 - **Make coins private or public.** Move public coins into private ones, or turn private coins back into public ones, in a couple of clicks. Veil shows which coins will be used and what stays public.
 - **Move coins between eCash and zSide.** Get a deposit address to bring ECX from eCash onto zSide, and withdraw back to any eCash address. Veil shows how many eCash blocks remain before a deposit can be spent.
 - **See everything clearly.** A Transactions tab with your running balance; click any transaction to see its inputs, outputs, amount and fee. A UTXOs tab lists every coin, public and private, with its date, label and whether it can be spent yet. An Addresses tab lists the addresses you have used, then the next ones you can use.
 - **Choose your coins.** For public payments and withdrawals, you can pick exactly which coins to spend, as in eCash Nest. Private coins are always chosen for you, which keeps them private.
 - **Label everything.** Label transactions, coins and addresses. Labels carry over as they do in eCash Nest: a payment labelled "Rent" leaves change labelled "Rent (change)". You can export your labels to a file and import them again.
-- **Stay protected from common mistakes.** Veil warns if a private payment uses an unusual fee, which could make it stand out. It checks every address and amount before you send, and lets each payment be confirmed only once.
+- **Stay protected from common mistakes.** Veil checks every address and amount before you send, and lets each payment be confirmed only once.
 - **Keep several wallets.** Each wallet opens in its own tab. Create, open, restore and close wallets from the File menu.
 
 ## Your wallet is yours
