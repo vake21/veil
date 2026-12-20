@@ -1,7 +1,11 @@
 body{font-family:'Open Sans',system-ui,sans-serif;font-size:15px;line-height:1.5;color:#f2f2f2}
 #bar{height:52px;box-sizing:border-box;display:flex;align-items:flex-end;gap:4px;padding:8px 16px 0;background:#0a0a0a;overflow-x:auto;scrollbar-width:none}
-#bar button{flex:0 1 auto;max-width:240px;min-width:72px;height:44px;padding:0 20px;border:0;border-radius:10px 10px 0 0;background:#1d1d1d;color:#c4c4c4;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#bar button[aria-selected=true]{background:#121212;color:#e8a84a}
+#bar .tab{flex:0 1 auto;display:flex;min-width:96px;max-width:260px;height:44px;border-radius:10px 10px 0 0;background:#1d1d1d;color:#c4c4c4}
+#bar .tab[data-on]{background:#121212;color:#e8a84a}
+#bar button{border:0;background:none;color:inherit;font-weight:600;cursor:pointer}
+#bar [role=tab]{flex:1 1 auto;min-width:0;padding:0 4px 0 20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar .x{flex:none;align-self:center;width:28px;height:28px;margin-right:8px;padding:0;border-radius:8px;font-size:18px;line-height:1;color:#b5b5b5}
+#bar .x:hover{background:#3a3a3a;color:#fff}
 #page{max-width:640px;margin:0 auto;padding:36px 28px 60px;display:flex;flex-direction:column;gap:20px}
 h1{margin:0;font-size:26px;color:#e8a84a}h2{margin:12px 0 0;font-size:18px}p{margin:0;color:#c4c4c4}
 label.f{display:flex;flex-direction:column;gap:8px;font-weight:600}

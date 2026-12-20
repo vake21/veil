@@ -5,7 +5,7 @@ const el = (tag, props = {}, ...kids) => { const { on, ...rest } = props, n = do
 const blank = () => ({ name: '', mode: '', phrase: '', password: '', again: '' });
 let tabs = { active: null, page: null, open: [], folder: '', connected: false }, step = 'form', form = blank(), found = false, draft = null, drawn = '';
 
-function drawBar() { bar.replaceChildren(...tabs.open.map((t) => el('button', { role: 'tab', text: t.name, title: t.name, 'aria-selected': String(tabs.active === t.id), on: { click: () => shell.select(t.id) } }))); }
+function drawBar() { bar.replaceChildren(...tabs.open.map((t) => el('div', { class: 'tab', 'data-on': tabs.active === t.id }, el('button', { role: 'tab', text: t.name, title: t.name, 'aria-selected': String(tabs.active === t.id), on: { click: () => shell.select(t.id) } }), el('button', { class: 'x', text: '\u00d7', title: 'Close', 'aria-label': 'Close ' + t.name, on: { click: () => shell.close(t.id) } })))); }
 
 const field = (label, value, change, extra = {}) => el('label', { class: 'f' }, label, el('input', { type: 'text', value, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', ...extra, on: { input: (e) => change(e.target.value) } }));
 const option = (group, value, title, text, now, pick) => { const i = el('input', { type: 'radio', name: group, value, on: { change: () => pick(value) } }); i.checked = now === value; return el('label', { class: 'o' }, i, el('span', {}, el('strong', { text: title }), el('span', { text }))); };

@@ -125,7 +125,7 @@ class Wallets {
   // folder: where the wallet files are kept, for the user to see
   constructor(options) {
     this.options = options; const { home } = options; this.file = new Store(path.join(home, 'wallets.json')); this.sessions = new Map();
-    this.file.get('wallets', [{ id: 'bitwindow', name: 'BitWindow', kind: 'bitwindow', open: true }]); this.file.save();
+    this.file.get('wallets', [{ id: 'bitwindow', name: 'BitWindow', kind: 'bitwindow', open: true }]); this.entry('bitwindow').open = true; this.file.save(); // a closed BitWindow tab is back the next time
     for (const x of fs.existsSync(path.join(home, 'open')) ? fs.readdirSync(path.join(home, 'open')) : []) if (/\.(new|old)$/.test(x)) fs.rmSync(path.join(home, 'open', x), { recursive: true, force: true }); // half done when the app was cut off; the wallet file is whole
     const conn = () => ({ mode: 'bitwindow', ...this.file.get('connection', {}) });
     this.engine = new Engine({ ...options, enforcer: () => this.addresses(conn()).enforcer, peers: () => (conn().mode === 'bitwindow' ? [options.network === 'regtest' ? '127.0.0.1:24098' : '127.0.0.1:4098'] : []) });
