@@ -1,18 +1,54 @@
 # Veil
 
-An easy Mac wallet for zSide, the private sidechain of eCash. It shows a wallet, sends public and private payments, makes coins private or public, and withdraws to eCash.
+**A simple, friendly Mac wallet for zSide, the private sidechain of eCash.**
+
+zSide lets you keep coins either public, like ordinary eCash, or private, where amounts and addresses are hidden. Veil is built for simplicity and a good user experience. It puts everyday tasks in clear tabs, uses plain language and makes no assumption that you know how sidechains work. Your coins, your labels and your history are always one click away.
+
+Veil follows the layout of the eCash Nest wallet (based on Sparrow), adapted for zSide's public and private coins. It is only a wallet: no block explorer, no console and no mining tools.
+
+## What you can do
+
+- **Send and receive.** Pay a public or private zSide address in one step, with a label, a fee slider and a review page before anything is sent. To get paid, Veil shows a fresh address with a QR code, and a button to copy it.
+- **Make coins private or public.** Move public coins into private ones, or turn private coins back into public ones, in a couple of clicks. Veil shows which coins will be used and what stays public.
+- **Move coins between eCash and zSide.** Get a deposit address to bring ECX from eCash onto zSide, and withdraw back to any eCash address. Veil shows how many eCash blocks remain before a deposit can be spent.
+- **See everything clearly.** A Transactions tab with your running balance; click any transaction to see its inputs, outputs, amount and fee. A UTXOs tab lists every coin, public and private, with its date, label and whether it can be spent yet. An Addresses tab lists the addresses you have used, then the next ones you can use.
+- **Choose your coins.** For public payments and withdrawals, you can pick exactly which coins to spend, as in eCash Nest. Private coins are always chosen for you, which keeps them private.
+- **Label everything.** Label transactions, coins and addresses. Labels carry over as they do in eCash Nest: a payment labelled "Rent" leaves change labelled "Rent (change)". You can export your labels to a file and import them again.
+- **Stay protected from common mistakes.** Veil warns if a private payment uses an unusual fee, which could make it stand out. It checks every address and amount before you send, and lets each payment be confirmed only once.
+- **Keep several wallets.** Each wallet opens in its own tab. Create, open, restore and close wallets from the File menu.
+
+## Your wallet is yours
+
+- **Protected with a password.** Every wallet is a single file in `~/Veil Wallets`, encrypted with your password. Veil uses the same strong password protection as Sparrow and eCash Nest (Argon2id and AES-256-GCM). Without the password, the file cannot be read.
+- **Easy to back up, two ways.**
+  - **12-word recovery phrase:** written down when you create the wallet, it brings back all your coins on any computer, even if the file is lost. Veil checks that you wrote it down correctly and never stores it.
+  - **The wallet file:** copy it to a USB stick or another computer to keep your labels and history too. It stays encrypted wherever you put it.
+- **No account, no sign-up.** Veil talks only to the zSide network and the eCash source you choose.
+
+## Connect the way you like
+
+zSide needs information from the eCash blockchain. Veil gives you three choices, which you can change anytime in Settings:
+
+- **BitWindow:** if BitWindow runs on the same Mac, Veil notices it when you set up your first wallet and offers to use its eCash node.
+- **Your own node:** point Veil at your own eCash node and enforcer.
+- **A public server:** no node of your own needed. Veil connects to a public eCash server and works right away.
+
+Veil includes its own zSide node and keeps it in sync for you. All your wallets share it and one copy of the zSide blockchain, so opening another wallet takes seconds, not gigabytes. You can also open the wallet inside BitWindow in a Veil tab.
+
+## Status
+
+Veil is new. It is not yet signed by Apple or reviewed by anyone outside the project, so please use it with small amounts. It runs on Apple Silicon Macs (M1 and newer). There is no ready-made download yet; for now, build it from source as described below.
+
+## For developers
 
 - `npm start` runs it, `npm test` runs the tests, `npm run pack` builds the Mac app in `dist/`.
-- Every wallet is a tab with its own page. A wallet is one file, `~/Veil Wallets/<name>.zside`, encrypted with its password (Argon2id with Sparrow's settings + AES-256-GCM, `src/vault.js`). Its recovery phrase is shown once and never kept. Veil used to be called zSide Wallet; `src/migrate.js` moves the old folders over the first time Veil opens.
+- `build/thunder-orchard` is the zSide node (version 0.19.3, MIT, LayerTwo Labs). It is not in git: copy it from BitWindow, or build it from [thunder-orchard](https://github.com/iwakura-rein/thunder-orchard), before running or packaging.
+- A wallet file is `~/Veil Wallets/<name>.zside`: a JSON header line, then the gzipped wallet encrypted with AES-256-GCM under an Argon2id key (`src/vault.js`). Veil used to be called zSide Wallet; `src/migrate.js` moves the old folders over the first time Veil opens.
 - All wallets share one zSide node and one copy of the blockchain (`src/engine.js`, `src/runner.js`). The node works for one wallet at a time; clicking a tab restarts it with that wallet. Only the wallet in use is unpacked, in the app's own folder, because the node can only read unencrypted keys. It is encrypted again when you switch, close or quit.
 - The BitWindow tab shows the wallet inside BitWindow instead, through the zSide node on `127.0.0.1:6098`.
-- eCash data comes from an enforcer: BitWindow's (`127.0.0.1:50051`), your own, or the public one at seed.ecash.eu.com.
-- `src/relay.js` sits between the node and an enforcer on the internet and repeats failed requests, because the node starts its first sync over at any single failure.
-- `build/thunder-orchard` is the zSide node (version 0.19.3, MIT, LayerTwo Labs). It is not in git: copy it from BitWindow, or build it from [thunder-orchard](https://github.com/iwakura-rein/thunder-orchard), before running or packaging. Only Apple Silicon Macs are supported for now.
-- `src/node.js` lists every node command the app may use. `src/history.js` rebuilds the history and has no network access. `src/spend.js` prepares payments: amounts, addresses, coin choice and the exact transaction to sign. A payment is fixed on the review page and can be confirmed once.
+- eCash data comes from an enforcer: BitWindow's (`127.0.0.1:50051`), your own, or the public one at seed.ecash.eu.com. `src/relay.js` sits between the node and an enforcer on the internet and repeats failed requests, because the node starts its first sync over at any single failure.
+- `src/node.js` lists every node command the app may use. `src/history.js` rebuilds the history and has no network access. `src/spend.js` prepares payments: amounts, addresses, coin choice and the exact transaction to sign. A payment is fixed on the review page and can be confirmed once. `src/labels.js` carries labels over.
 - `ZSIDE_SHOT=folder npx electron . --user-data-dir=folder/data` clicks through every page and saves pictures. They show the real wallet, so do not share them.
-
-Veil is not yet signed by Apple or reviewed by anyone outside the project. Use it with small amounts.
 - `test/create.js` creates, uses, reopens and restores wallets through the screens. `test/pay.js` makes every kind of payment through the screens. Both only run on a private practice chain (`ZSIDE_NET=regtest`).
 
 Includes Open Sans and Inconsolata (SIL Open Font License / Apache 2.0) and qrcode-generator by Kazuhiko Arase (MIT), plus noble-hashes and scure-base by Paul Miller (MIT).
