@@ -140,7 +140,10 @@ class Wallets {
   nameProblem(name, file) {
     const n = String(name ?? '').trim(); return !n ? 'Give the wallet a name.' : n.length > 40 ? 'That name is too long.' : /[/:\\\u0000-\u001f]/.test(n) || n.startsWith('.') ? 'A name cannot start with a dot, or contain / \\ or :' : file && fs.existsSync(file) ? 'There is already a wallet with that name in this folder.' : '';
   }
-  async unlock(id, password) { const e = this.entry(id); let r; try { r = await vault.open(e.file, password); } catch (x) { return { error: x.message }; } if (r.id !== id) return { error: 'This file now holds a different wallet. Close this tab and open the file again.' }; this.sessions.set(id, new Session(e, this, r.key)); return {}; }
+  async unlock(id, password) { const e = this.entry(id); let r; try { r = await vault.open(e.file, password); } catch (x) { return { error: x.message }; } if (r.id !== id) return { error: 'This file now holds a different wallet. Close this tab and open the file again.' }; 
+    let key = r.key; if (vault.outdated(key)) try { key = await vault.newKey(password); vault.save(e.file, id, key, r.files); } catch { key = r.key; } // made by an older version: protect it better from now on
+    this.sessions.set(id, new Session(e, this, key)); return {};
+  }
   async add({ name, phrase, mode, restore, password, again }) {
     const error = this.nameProblem(name, this.fileFor(name)) || passwordProblem(password, again); if (error) return { error };
     if (mode) { this.file.data.connection = { mode: mode === 'public' ? 'public' : 'bitwindow' }; }
