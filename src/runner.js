@@ -1,4 +1,4 @@
-// Runs one zSide node for one wallet: starts it, restarts it if it stops, and shuts it down with the app.
+// Runs the zSide node: starts it, restarts it if it stops, and shuts it down with the app.
 'use strict';
 const { spawn, execFileSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), net = require('node:net'), dgram = require('node:dgram');
 const { through } = require('./relay');
@@ -8,28 +8,29 @@ const freeUdp = () => new Promise((ok, no) => { const s = dgram.createSocket('ud
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 class Runner {
-  // dir: this wallet's own folder.  enforcer: a function giving the address in use right now
-  constructor({ binary, dir, enforcer, peers = () => [], network = 'mainnet', onPort }) { Object.assign(this, { binary, dir, enforcer, peers, network, onPort }); this.child = null; this.wanted = false; this.why = ''; this.fails = 0; this.seedFile = path.join(dir, 'first-start'); this.pidFile = path.join(dir, 'node.pid'); }
+  // dir: holds the blockchain.  keys: the folder of the wallet in use.  enforcer: a function giving the address in use right now
+  constructor({ binary, dir, enforcer, peers = () => [], network = 'mainnet', onPort }) { Object.assign(this, { binary, dir, enforcer, peers, network, onPort }); this.child = null; this.wanted = false; this.why = ''; this.fails = 0; this.pidFile = path.join(dir, 'node.pid'); }
 
   // The recovery phrase is handed to the node in a file only this user can read, and removed once the node has it
   static writeSeed(dir, words) { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(dir, 'first-start'), words, { mode: 0o600 }); }
-  seedTaken() { fs.rmSync(this.seedFile, { force: true }); }
+  static seedTaken(dir) { fs.rmSync(path.join(dir, 'first-start'), { force: true }); }
+  async use(keys) { await this.stop(); this.keys = keys; this.why = ''; this.fails = 0; await this.start(); }
 
   // A node left over from a crash would fight over the same files
-  async clearLeftover() {
-    let pid; try { pid = Number(fs.readFileSync(this.pidFile, 'utf8')); } catch { return; }
-    if (pid > 1 && alive(pid)) { let cmd = ''; try { cmd = execFileSync('/bin/ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' }); } catch { /* gone */ } if (cmd.includes(path.join(this.dir, 'chain'))) { process.kill(pid, 'SIGTERM'); for (let i = 0; i < 50 && alive(pid); i++) await wait(100); if (alive(pid)) process.kill(pid, 'SIGKILL'); } }
-    fs.rmSync(this.pidFile, { force: true });
+  static async clearLeftover(dir) {
+    const pidFile = path.join(dir, 'node.pid'); let pid; try { pid = Number(fs.readFileSync(pidFile, 'utf8')); } catch { return; }
+    if (pid > 1 && alive(pid)) { let cmd = ''; try { cmd = execFileSync('/bin/ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' }); } catch { /* gone */ } if (cmd.includes(path.join(dir, 'chain'))) { process.kill(pid, 'SIGTERM'); for (let i = 0; i < 50 && alive(pid); i++) await wait(100); if (alive(pid)) process.kill(pid, 'SIGKILL'); } }
+    fs.rmSync(pidFile, { force: true });
   }
 
   async start() {
     this.wanted = true; if (this.child || this.starting) return; this.starting = true;
     try {
-      await this.clearLeftover();
-      const chain = path.join(this.dir, 'chain'), keys = path.join(this.dir, 'wallet'); for (const d of [chain, keys]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
+      await Runner.clearLeftover(this.dir);
+      const chain = path.join(this.dir, 'chain'), keys = this.keys, seedFile = path.join(keys, 'first-start'); for (const d of [chain, keys]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
       const rpc = await freeTcp(), p2p = await freeUdp(), enforcer = await through(this.enforcer()); if (!this.wanted) return;
       const args = ['--headless', '--network', this.network, '--datadir', chain, '--wallet-dir', keys, '--mainchain-grpc-url', enforcer, '--net-addr', '0.0.0.0:' + p2p, '--rpc-addr', '127.0.0.1:' + rpc, '--private-rpc-addr', '127.0.0.1:' + rpc, '--log-level', 'DEBUG', ...this.peers().flatMap((p) => ['--add-peer', p])];
-      if (fs.existsSync(this.seedFile)) args.push('--mnemonic-seed-phrase-path', this.seedFile);
+      if (fs.existsSync(seedFile)) args.push('--mnemonic-seed-phrase-path', seedFile);
       const c = this.child = spawn(this.binary, args, { stdio: ['ignore', 'pipe', 'pipe'] }), began = Date.now(); let tail = '';
       this.progress = null;
       // The node says how many eCash block headers it still has to fetch. It asks for them newest first, so the first number is the whole job.

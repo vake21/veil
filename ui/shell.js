@@ -2,13 +2,10 @@
 'use strict';
 const bar = document.getElementById('bar'), page = document.getElementById('page');
 const el = (tag, props = {}, ...kids) => { const { on, ...rest } = props, n = document.createElement(tag); for (const [k, v] of Object.entries(rest)) if (v !== false && v != null) k === 'text' ? (n.textContent = v) : n.setAttribute(k, v === true ? '' : v); for (const [k, f] of Object.entries(on || {})) n.addEventListener(k, f); n.append(...kids); return n; };
-let tabs = { active: null, open: [], closed: [] }, step = 'form', form = { name: '', how: 'new', mode: '', phrase: '' }, found = false, draft = null;
+const blank = () => ({ name: '', mode: '', phrase: '', password: '', again: '' });
+let tabs = { active: null, page: null, open: [], folder: '', connected: false }, step = 'form', form = blank(), found = false, draft = null, drawn = '';
 
-function drawBar() {
-  const tab = (id, text) => el('button', { role: 'tab', text, title: text, 'aria-selected': String(tabs.active === id), on: { click: () => shell.select(id) } });
-  bar.replaceChildren(...tabs.open.map((t) => tab(t.id, t.name)));
-}
-async function start() { if (step !== 'form') return; drawPage(); found = await shell.detect(); if (step === 'form') { form.mode ||= found ? 'bitwindow' : 'public'; drawPage(); } }
+function drawBar() { bar.replaceChildren(...tabs.open.map((t) => el('button', { role: 'tab', text: t.name, title: t.name, 'aria-selected': String(tabs.active === t.id), on: { click: () => shell.select(t.id) } }))); }
 
 const field = (label, value, change, extra = {}) => el('label', { class: 'f' }, label, el('input', { type: 'text', value, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', ...extra, on: { input: (e) => change(e.target.value) } }));
 const option = (group, value, title, text, now, pick) => { const i = el('input', { type: 'radio', name: group, value, on: { change: () => pick(value) } }); i.checked = now === value; return el('label', { class: 'o' }, i, el('span', {}, el('strong', { text: title }), el('span', { text }))); };
@@ -16,32 +13,36 @@ const error = el('div', { class: 'err', role: 'alert' });
 page.addEventListener('input', () => { error.textContent = ''; });
 const button = (text, go, click) => el('button', { class: go ? 'b go' : 'b', text, on: { click } });
 
-function drawPage() {
-  const focused = document.activeElement?.name; error.textContent = '';
-  if (step === 'words') page.replaceChildren(
-    el('h1', { text: 'Write down your recovery phrase' }), el('p', { text: 'These 12 words are the only backup of “' + form.name.trim() + '”. Write them on paper, in this order.' }),
+// Runs something that can fail, shows why, and keeps the button from being pressed twice
+const run = (text, work) => { const b = button(text, true, async () => { b.disabled = true; error.textContent = ''; try { const r = await work(); if (r?.error) error.textContent = r.error; } finally { b.disabled = false; } }); return b; };
+const secret = (label, change, extra = {}) => field(label, '', change, { type: 'password', ...extra });
+// A page with fields, an error line and buttons. Enter presses the main button.
+function show(title, text, parts, ...buttons) { error.textContent = ''; const f = el('form', { class: 'p', on: { submit: (e) => e.preventDefault() } }, ...parts, error, el('div', { class: 'row' }, ...buttons)); for (const b of buttons) b.type = 'button'; f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.nodeName === 'INPUT') { e.preventDefault(); buttons[0].click(); } }); page.replaceChildren(el('h1', { text: title }), ...[].concat(text).map((t) => el('p', { text: t })), f); f.querySelector('input:not([type=radio])')?.focus(); scrollTo(0, 0); }
+
+async function drawPage() {
+  const t = tabs.open.find((x) => x.id === tabs.active), kind = tabs.page || (t ? t.state : 'home'), key = kind + ':' + (t?.id ?? '') + ':' + (tabs.page === 'new' ? step : ''); if (key === drawn) return; drawn = key;
+  const closeTab = () => button('Close tab', false, () => shell.close(t.id)), cancel = () => button('Cancel', false, () => { form = blank(); step = 'form'; draft = null; drawn = ''; shell.cancel(); });
+  const pair = (what) => [secret(what, (v) => { form.password = v; }), secret('Repeat the password', (v) => { form.again = v; })];
+  if (kind !== 'new' && kind !== 'restore') form = blank();
+  if (kind === 'open') page.replaceChildren();
+  else if (kind === 'home') show('zSide Wallet', 'No wallet is open.', [], button('New wallet', true, () => shell.page('new')), button('Open wallet\u2026', false, () => shell.open()), button('Restore wallet', false, () => shell.page('restore')));
+  else if (kind === 'locked') show('Open \u201c' + t.name + '\u201d', '', [secret('Password', (v) => { form.password = v; })], run('Open', () => shell.unlock(t.id, form.password)), closeTab());
+  else if (kind === 'missing') show('\u201c' + t.name + '\u201d was not found', ['The wallet file is not where it was: ' + t.file, 'If you moved it, open it from its new place. If it is gone, restore the wallet from its recovery phrase.'], [], button('Open wallet\u2026', true, () => shell.open()), button('Restore wallet', false, () => shell.page('restore')), closeTab());
+  else if (kind === 'protect') show('Choose a password for \u201c' + t.name + '\u201d', ['Wallets are now kept as files, encrypted with a password. This puts \u201c' + t.name + '\u201d in ' + tabs.folder + '.', 'You need the password each time you open the wallet. If you forget it, only your 12 words can bring the wallet back.'], pair('Password'), run('Save wallet', () => shell.protect(t.id, form.password, form.again)));
+  else if (kind === 'password') { let old = ''; const id = t.id; show('Change the password of \u201c' + t.name + '\u201d', 'Copies you made of the wallet file keep the old password.', [secret('Current password', (v) => { old = v; }), ...pair('New password')], run('Change password', async () => { const r = await shell.changePassword(id, old, form.password, form.again); if (!r.error) shell.select(id); return r; }), button('Cancel', false, () => shell.select(id))); }
+  else if (kind === 'new' && step === 'words') show('Write down your recovery phrase', 'These 12 words can bring \u201c' + form.name.trim() + '\u201d back if you lose its file or forget its password. Write them on paper, in this order.', [
     el('ol', {}, ...draft.words.map((w, i) => el('li', {}, el('span', { text: i + 1 + '.' }), w))),
-    el('div', { class: 'warn', text: 'This is the only time they are shown. Without them, the coins are lost if this Mac breaks. Anyone who sees them can take the coins, so do not photograph them or type them anywhere else.' }),
-    el('div', { class: 'row' }, button('I wrote them down', true, () => { step = 'check'; drawPage(); }), button('Cancel', false, cancel)));
-  else if (step === 'check') {
-    const answers = ['', '', ''], boxes = draft.quiz.map((n, i) => field('Word ' + (n + 1), '', (v) => { answers[i] = v; }));
-    page.replaceChildren(el('h1', { text: 'Check your recovery phrase' }), el('p', { text: 'Type these three words from your paper.' }), ...boxes, error,
-      el('div', { class: 'row' }, button('Create wallet', true, async () => finish(await shell.create(answers))), button('Show the words again', false, () => { step = 'words'; drawPage(); })));
-    boxes[0].querySelector('input').focus();
-  } else {
-    const restoring = form.how === 'restore';
-    page.replaceChildren(el('h1', { text: 'New wallet' }), field('Name', form.name, (v) => { form.name = v; }, { name: 'name', placeholder: 'For example, Savings', maxlength: '40' }),
-      el('fieldset', {}, option('how', 'new', 'Create a new wallet', 'Starts empty, with a new recovery phrase.', form.how, (v) => { form.how = v; drawPage(); }), option('how', 'restore', 'Restore a wallet', 'Brings back a zSide wallet from its recovery phrase.', form.how, (v) => { form.how = v; drawPage(); })),
-      ...(restoring ? [(() => { const t = el('textarea', { name: 'phrase', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'Type the words in order, with a space between them', on: { input: (e) => { form.phrase = e.target.value; } } }); t.value = form.phrase; return el('label', { class: 'f' }, 'Recovery phrase', t); })()] : []),
-      el('fieldset', {}, el('legend', { text: 'Get eCash data from' }), option('mode', 'bitwindow', 'BitWindow', found ? 'Found on this computer. Most private, but BitWindow has to be open.' : 'Not running right now. BitWindow has to be open while you use this wallet.', form.mode, (v) => { form.mode = v; }), option('mode', 'public', 'Public server', 'Works without BitWindow. The server can see your internet address, but not your keys, addresses or balance.', form.mode, (v) => { form.mode = v; })),
-      el('p', { text: 'Each wallet runs its own zSide node, which uses about 2 GB of disk space. You can change the connection later in Settings.' }), error,
-      el('div', { class: 'row' }, button(restoring ? 'Restore wallet' : 'Continue', true, async () => { if (restoring) return finish(await shell.restore(form)); const r = await shell.begin(form); if (r.error) { error.textContent = r.error; return; } draft = r; step = 'words'; drawPage(); scrollTo(0, 0); })),
-      ...(tabs.closed.length ? [el('h2', { text: 'Closed wallets' }), el('div', { class: 'row' }, ...tabs.closed.map((w) => button('Open ' + w.name, false, () => shell.reopen(w.id))))] : []));
-    if (focused) page.querySelector(`[name="${CSS.escape(focused)}"]:is(:checked, [type=text], textarea)`)?.focus();
+    el('div', { class: 'warn', text: 'This is the only time they are shown. Anyone who sees them can take the coins, so do not photograph them or type them anywhere else.' })], button('I wrote them down', true, () => { step = 'check'; drawPage(); }), cancel());
+  else if (kind === 'new' && step === 'check') { const answers = ['', '', '']; show('Check your recovery phrase', 'Type these three words from your paper.', draft.quiz.map((n, i) => field('Word ' + (n + 1), '', (v) => { answers[i] = v; })), run('Create wallet', async () => { const r = await shell.create(answers); if (!r.error) { step = 'form'; draft = null; form = blank(); } return r; }), button('Show the words again', false, () => { step = 'words'; drawPage(); })); }
+  else {
+    const restoring = kind === 'restore'; form = blank(); if (!tabs.connected) { found = await shell.detect(); form.mode = found ? 'bitwindow' : 'public'; if (drawn !== key) return; }
+    const words = el('textarea', { autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'Type the words in order, with a space between them', on: { input: (e) => { form.phrase = e.target.value; } } });
+    show(restoring ? 'Restore a wallet' : 'New wallet', restoring ? 'Brings back a zSide wallet from its 12 words.' : [], [field('Name', '', (v) => { form.name = v; }, { name: 'name', placeholder: 'For example, Savings', maxlength: '40' }), ...(restoring ? [el('label', { class: 'f' }, 'Recovery phrase', words)] : []), ...pair('Password'),
+      el('p', { text: 'The wallet is saved as a file in ' + tabs.folder + ', encrypted with this password.' }),
+      ...(tabs.connected ? [] : [el('fieldset', {}, el('legend', { text: 'Get eCash data from' }), option('mode', 'bitwindow', 'BitWindow', found ? 'Found on this computer. Most private, but BitWindow has to be open.' : 'Not running right now. BitWindow has to be open while you use your wallets.', form.mode, (v) => { form.mode = v; }), option('mode', 'public', 'Public server', 'Works without BitWindow. The server can see your internet address, but not your keys, addresses or balance.', form.mode, (v) => { form.mode = v; })),
+        el('p', { text: 'The first wallet downloads the blockchain, about 2 GB. All your wallets share it.' })])],
+    restoring ? run('Restore wallet', () => shell.restore(form)) : run('Continue', async () => { const r = await shell.begin(form); if (r.error) return r; draft = r; step = 'words'; drawPage(); }), cancel());
   }
 }
-function reset() { step = 'form'; draft = null; form = { name: '', how: 'new', mode: '', phrase: '' }; page.replaceChildren(); }
-function cancel() { shell.cancel(); reset(); start(); }
-function finish(r) { if (r.error) { error.textContent = r.error; return; } reset(); }
-shell.onTabs((t) => { const was = tabs; tabs = t; drawBar(); if (t.active === null && (was.active !== null || !page.children.length || was.closed.length !== t.closed.length)) start(); });
-shell.tabs().then((t) => { tabs = t; drawBar(); if (t.active === null) start(); });
+const take = (t) => { tabs = t; drawBar(); drawPage(); };
+shell.onTabs(take); shell.tabs().then(take);

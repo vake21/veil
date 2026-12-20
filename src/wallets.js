@@ -1,9 +1,11 @@
-// The list of wallets. Each one is a tab, with its own folder, labels and zSide node.
+// The list of wallets. Each one is a tab. A wallet of this app is one encrypted file; while it is in use, its
+// contents are unpacked in this app's own folder, because the zSide node can only work with unencrypted keys.
 'use strict';
-const path = require('node:path'), { randomUUID } = require('node:crypto');
-const { connect } = require('./node'), { Wallet, Store } = require('./wallet'), { Runner } = require('./runner');
+const fs = require('node:fs'), path = require('node:path'), { randomUUID } = require('node:crypto');
+const { connect } = require('./node'), { Wallet, Store } = require('./wallet'), { Runner } = require('./runner'), { Engine } = require('./engine'), vault = require('./vault');
 
-const LOCAL = 'http://127.0.0.1:50051', PUBLIC = 'https://seed.ecash.eu.com/enforcer', BITWINDOW = { zside: 'http://127.0.0.1:6098', enforcer: LOCAL };
+const LOCAL = 'http://127.0.0.1:50051', PUBLIC = 'https://seed.ecash.eu.com/enforcer', ZSIDE = 'http://127.0.0.1:6098', NOWHERE = 'http://127.0.0.1:9';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), DATA = 'wallet-data.json', KEYS = 'wallet.mdb/data.mdb', SEED = 'first-start';
 const isLocal = (u) => ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
 // The zSide node holds the keys and has no password, so it must be on this computer. An enforcer elsewhere has to use an encrypted address.
 function checkAddresses({ zside, enforcer }) {
@@ -11,94 +13,165 @@ function checkAddresses({ zside, enforcer }) {
   if (z.protocol !== 'http:' || !isLocal(z)) throw new Error('The zSide node holds your keys, so it has to run on this computer.');
   if (!(e.protocol === 'https:' || (e.protocol === 'http:' && isLocal(e)))) throw new Error('An enforcer on another computer needs an https address.');
 }
+const passwordProblem = (p, again) => (String(p ?? '').length < 8 ? 'Use a password of at least 8 characters.' : p !== again ? 'The two passwords are not the same.' : '');
+const readFiles = (dir) => Object.fromEntries([DATA, KEYS, SEED].filter((n) => fs.existsSync(path.join(dir, n))).map((n) => [n, fs.readFileSync(path.join(dir, n))]));
+const writeFiles = (dir, files) => { for (const n of [DATA, KEYS, SEED]) if (files[n]) { fs.mkdirSync(path.dirname(path.join(dir, n)), { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(dir, n), files[n], { mode: 0o600 }); } };
 
 class Session {
-  constructor(entry, { home, binary, network, enforcer }) {
-    this.entry = entry; this.network = network; this.bitwindow = { ...BITWINDOW, ...(enforcer ? { enforcer } : {}) }; this.own = entry.kind === 'app'; this.busy = null; this.move = { height: -1, at: 0 };
-    const dir = this.own ? path.join(home, 'wallets', entry.id) : home; this.store = new Store(path.join(dir, 'wallet-data.json'));
-    if (this.own) {
-      const peer = network === 'regtest' ? '127.0.0.1:24098' : '127.0.0.1:4098';
-      this.runner = new Runner({ binary, dir, network, enforcer: () => this.addresses().enforcer, peers: () => (this.config().mode === 'bitwindow' ? [peer] : []), onPort: (zside) => this.attach(zside) });
-    }
-    this.attach(this.own ? 'http://127.0.0.1:9' : this.addresses().zside); // port 9: nothing answers until the node has started
+  constructor(entry, owner, key) {
+    this.entry = entry; this.owner = owner; this.network = owner.options.network; this.own = entry.kind === 'app'; this.busy = null; this.key = key; this.move = { height: -1, at: 0 };
+    this.work = path.join(owner.options.home, 'open', entry.id);
+    this.store = new Store(this.own ? path.join(this.work, DATA) : path.join(owner.options.home, DATA));
+    if (this.own) { const files = fs.existsSync(this.work) ? readFiles(this.work) : vault.load(entry.file, key); this.store.data = JSON.parse(files[DATA] || '{}'); this.store.instead = () => this.saveData(); }
+    this.zside = this.own ? NOWHERE : this.addresses().zside; this.wallet = new Wallet(connect({ zside: this.zside, enforcer: this.addresses().enforcer }), this.store, this.network);
   }
-  config() { return { mode: 'bitwindow', zside: BITWINDOW.zside, enforcer: LOCAL, ...this.store.get('connection', {}) }; }
-  addresses() { const c = this.config(); return c.mode === 'bitwindow' ? this.bitwindow : c.mode === 'public' ? { zside: c.zside, enforcer: PUBLIC } : c; }
-  attach(zside) { const node = connect({ zside, enforcer: this.addresses().enforcer }); this.zside = zside; if (this.wallet) this.wallet.node = node; else this.wallet = new Wallet(node, this.store, this.network); }
-  async start() { if (this.runner) await this.runner.start(); }
-  async stop() { if (this.runner) await this.runner.stop(); }
+  config() { return { mode: 'bitwindow', zside: ZSIDE, enforcer: LOCAL, ...(this.own ? this.owner.file.get('connection', {}) : this.store.get('connection', {})) }; }
+  addresses() { return this.owner.addresses(this.config()); }
+  attach(zside) { this.zside = zside; this.wallet.node = connect({ zside, enforcer: this.addresses().enforcer }); if (zside !== NOWHERE) this.owner.options.onLive?.(this.entry.id); }
+  get active() { return !this.own || (this.owner.engine.now === this && this.zside !== NOWHERE); }
+
+  // --- The wallet file ---
+  // Only called while the node is stopped or works for another wallet
+  unpack() {
+    if (!fs.existsSync(this.work)) { const tmp = this.work + '.new'; fs.rmSync(tmp, { recursive: true, force: true }); writeFiles(tmp, vault.load(this.entry.file, this.key)); fs.renameSync(tmp, this.work); }
+    this.leaving = false; this.store.instead = null; this.store.save(); this.since = 0; this.move = { height: -1, at: 0 };
+  }
+  // Waits for a payment or a look at the wallet to finish, and starts no new look meanwhile
+  async idle() { this.leaving = true; while (this.wallet.sending || this.busy || this.looking) await wait(30); }
+  detach() { this.attach(NOWHERE); this.wallet.plans.clear(); }
+  // Encrypts the wallet into its file, and only then removes the unpacked copy
+  async lockAway() { this.store.save(); vault.save(this.entry.file, this.entry.id, this.key, readFiles(this.work)); this.store.instead = () => this.saveData(); const gone = this.work + '.old'; fs.rmSync(gone, { recursive: true, force: true }); fs.renameSync(this.work, gone); fs.rmSync(gone, { recursive: true, force: true }); }
+  // A label typed just before switching tabs
+  saveData() { const data = Buffer.from(JSON.stringify(this.store.data)); if (fs.existsSync(this.work)) return fs.writeFileSync(path.join(this.work, DATA), data, { mode: 0o600 }); vault.save(this.entry.file, this.entry.id, this.key, { ...vault.load(this.entry.file, this.key), [DATA]: data }); }
+  async changePassword(now, next, again) {
+    try { await vault.open(this.entry.file, now); } catch (e) { return { error: e.message }; }
+    const error = passwordProblem(next, again); if (error) return { error };
+    const key = await vault.newKey(next); vault.save(this.entry.file, this.entry.id, key, vault.load(this.entry.file, this.key)); this.key = key; return {};
+  }
 
   // Why this wallet cannot be shown right now, and what to do about it
   help(hasData) {
     if (!this.own) return hasData ? 'Lost the connection to your zSide node. Showing what was last known.' : 'Your zSide node is not running. Open BitWindow and start zSide, and this wallet will connect by itself.';
-    const mode = this.config().mode;
-    if (this.runner.why === 'enforcer') return mode === 'bitwindow' ? 'Cannot reach eCash through BitWindow. Open BitWindow, or switch to the public server in Settings. This wallet keeps trying.' : mode === 'public' ? 'Cannot reach the public eCash server. Check your internet connection. This wallet keeps trying.' : 'Cannot reach your enforcer. Check its address in Settings. This wallet keeps trying.';
-    if (this.runner.fails > 2) return 'This wallet\u2019s zSide node keeps stopping. It said: ' + (this.runner.tail || 'nothing').trim().split('\n').pop().slice(0, 200);
-    return 'Starting this wallet\u2019s zSide node\u2026';
+    const mode = this.config().mode, r = this.owner.engine.runner;
+    if (r.why === 'enforcer') return mode === 'bitwindow' ? 'Cannot reach eCash through BitWindow. Open BitWindow, or switch to the public server in Settings. This wallet keeps trying.' : mode === 'public' ? 'Cannot reach the public eCash server. Check your internet connection. This wallet keeps trying.' : 'Cannot reach your enforcer. Check its address in Settings. This wallet keeps trying.';
+    if (r.fails > 2) return 'The zSide node keeps stopping. It said: ' + (r.tail || 'nothing').trim().split('\n').pop().slice(0, 200);
+    return '';
   }
-
-  // The first start fetches every eCash block header, and the node only saves them once it has them all
-  gettingHeaders() {
-    const p = this.runner.progress, far = p && p.all > 1000 ? Math.floor(100 * (1 - p.left / p.all)) : null;
-    return `Getting ready for the first time${far === null ? '' : ': ' + far + '% of the eCash block headers'}. This takes ${this.config().mode === 'public' ? 'about 5 minutes with the public server' : 'a minute or two'}. Keep the app open, or it has to start over.`;
-  }
-
-  // New blocks still pouring in means the node has not caught up yet
-  catchingUp(height) { const now = Date.now(); if (height !== this.move.height) this.move = { height, at: now, jump: this.move.height < 0 || height - this.move.height > 2 || (this.move.jump && now - this.move.at < 20000) }; return height === 0 || (this.move.jump && now - this.move.at < 20000); }
-
   // Keeps 20 unused addresses of each kind ready. A new wallet starts with none.
   async topUp(s) {
     let added = 0;
     for (const [type, method] of [['Public', 'get_new_transparent_address'], ['Private', 'get_new_shielded_address']]) for (let n = s.addrs.filter((a) => a.type === type && !a.count).length; n < 20; n++, added++) await this.wallet.node.rpc(method);
     return added > 0;
   }
+  // The first start fetches every eCash block header, and the node only saves them once it has them all
+  preparing() {
+    const { runner, height } = this.owner.engine; if (height) return `Catching up with zSide: ${height.toLocaleString('en-US')} blocks so far.`;
+    const p = runner.progress, far = p && p.all > 1000 ? Math.floor(100 * (1 - p.left / p.all)) : null;
+    return `Getting the blockchain, which all your wallets share${far === null ? '' : ': ' + far + '% of the eCash block headers'}. This takes ${this.config().mode === 'public' ? 'about 5 minutes with the public server' : 'a minute or two'}, only the first time. Keep the app open, or it has to start over.`;
+  }
+  // New blocks still pouring in means the node has not caught up yet
+  catchingUp(height) { const now = Date.now(), was = this.move; if (height !== was.height) this.move = { height, at: now, jump: was.height >= 0 && (height - was.height > 2 || (was.jump && now - was.at < 15000)) }; return height === 0 || (this.move.jump && now - this.move.at < 15000); }
 
-  snapshot() { return (this.busy ??= this.look().finally(() => { this.busy = null; })); }
+  snapshot() { if (this.leaving && this.own) return Promise.resolve({ waiting: 'Updating\u2026' }); return (this.busy ??= this.look().finally(() => { this.busy = null; })); }
   async look() {
-    const w = this.wallet;
+    const w = this.wallet, e = this.owner.engine;
+    if (this.trouble) return { error: 'file', help: this.trouble };
+    if (!this.active) { const help = e.runner.why || e.runner.fails ? this.help() : ''; return help && e.target === this && !e.now ? { error: 'not running', help } : { waiting: e.note || (!e.ready && e.target === this ? this.preparing() : 'Updating\u2026') }; }
     try {
       if (!this.own) return { ...(await w.snapshot()), syncing: '' };
-      const height = await w.node.rpc('getblockcount'); this.runner.seedTaken(); this.runner.why = ''; this.runner.fails = 0;
-      // A restored wallet needs its addresses before the blocks come in, or the node overlooks the coins on them
-      if (this.store.get('restore', '') === 'addresses') { for (let i = 0; i < 100; i++) await w.node.rpc('get_new_transparent_address'); this.store.data.restore = 'look'; this.store.save(); }
-      w.catchingUp = this.catchingUp(height);
-      if (!w.catchingUp && this.store.get('restore', '') === 'look') { await w.lookForCoins(20, 5); this.store.data.restore = ''; this.store.save(); }
-      let s = await w.snapshot(); if (await this.topUp(s)) s = await w.snapshot();
-      const waiting = this.store.get('restore', '') !== '';
-      return { ...s, syncing: w.catchingUp || waiting ? (height ? `Catching up with zSide: ${height.toLocaleString('en-US')} blocks so far.` : this.gettingHeaders()) + (waiting ? ' Your coins appear when it is done.' : ' Your balance may be incomplete until it is done.') : '' };
-    } catch (e) { const why = say(e); return why === 'not running' ? { error: why, help: this.help(!!w.last) } : { error: why, help: 'Could not read the wallet: ' + why }; }
+      let height = await w.node.rpc('getblockcount'); Runner.seedTaken(this.work); e.runner.why = ''; e.runner.fails = 0;
+      if (this.store.get('restore', '')) { await this.restore(); height = await w.node.rpc('getblockcount'); }
+      // After opening, the node still has to read the blocks this wallet has not seen. Until then its numbers are old.
+      if (!this.since) { this.since = Date.now(); const behind = Math.max(0, height - this.store.get('height', 0)); this.reading = this.since + (behind ? 300 + 20 * behind : 0); }
+      const catching = this.catchingUp(height); w.catchingUp = catching || Date.now() < Math.max(this.reading, this.since) + 3000;
+      let s = await w.snapshot(); if (await this.topUp(s)) { s = await w.snapshot(); this.reading = Date.now(); } // a new address is only given out once the reading is done
+      const reading = Date.now() < this.reading;
+      if (!catching && !reading) this.store.data.height = height;
+      if (this.entry.old && !w.catchingUp && s.addrs.length) this.owner.dropOld(this.entry);
+      return { ...s, syncing: catching ? `Catching up with zSide: ${height.toLocaleString('en-US')} blocks so far. Your balance may be incomplete until it is done.` : reading ? 'Updating\u2026' : '' };
+    } catch (x) {
+      const why = say(x); if (this.own && e.runner.fails > 1 && e.runner.why === 'stopped' && !this.refetched) { this.refetched = true; setImmediate(() => e.refetch()); return { waiting: 'Getting blocks this wallet needs\u2026' }; }
+      if (why === 'slow') return { waiting: 'Reading the blockchain for this wallet\u2026' };
+      if (why !== 'not running') return { error: why, help: 'Could not read the wallet: ' + why };
+      const help = this.help(!!w.last); return help ? { error: why, help } : { waiting: 'Updating\u2026' };
+    }
   }
+  // Coins on addresses the wallet has not made yet are invisible to the node, so make plenty and let it look again
+  async restore() {
+    const { rpc } = this.wallet.node; for (let i = 0; ; i++) try { await rpc('get_new_transparent_address'); break; } catch (e) { if (i > 5) throw e; } // answers once the first reading is done
+    for (let i = 0; i < 99; i++) await rpc('get_new_transparent_address'); await this.wallet.lookForCoins(20, 5); await this.again(); delete this.store.data.restore; this.store.save();
+  }
+  // Restarts the node, which then counts coins on new addresses right away instead of at the next block
+  async again() { await this.owner.engine.restart(); for (let i = 0; i < 200; i++) { try { await this.wallet.node.rpc('getblockcount'); await wait(500); return; } catch { await wait(50); } } }
+  async lookForCoins() { this.looking = true; try { const r = await this.wallet.lookForCoins(); if (this.own && r.found && !this.wallet.sending) await this.again(); return r; } finally { this.looking = false; } }
+
   async setConnection(c) {
     if (this.wallet.sending) return { error: 'Wait until your payment has been sent.' };
-    const modes = this.own ? ['bitwindow', 'own', 'public'] : ['bitwindow', 'own'], next = { mode: modes.includes(c.mode) ? c.mode : 'bitwindow', zside: this.own ? BITWINDOW.zside : String(c.zside), enforcer: String(c.enforcer) };
+    const modes = this.own ? ['bitwindow', 'own', 'public'] : ['bitwindow', 'own'], next = { mode: modes.includes(c.mode) ? c.mode : 'bitwindow', zside: this.own ? ZSIDE : String(c.zside), enforcer: String(c.enforcer) };
     if (next.mode === 'own') try { checkAddresses(next); } catch (e) { return { error: e.message }; }
-    this.store.data.connection = next; this.store.save();
-    if (this.own) { this.attach(this.zside); this.runner.restart(); } else { const { zside } = this.addresses(); this.wallet = null; this.attach(zside); }
+    if (this.own) { this.owner.file.data.connection = next; this.owner.file.save(); this.owner.engine.restart(); }
+    else { this.store.data.connection = next; this.store.save(); this.zside = this.addresses().zside; this.wallet = new Wallet(connect(this.addresses()), this.store, this.network); }
     return {};
   }
 }
 
-const say = (e) => { const m = String(e?.cause?.code || e?.message || e); return /ECONNREFUSED|fetch failed|ECONNRESET|bad port|EADDRNOTAVAIL/.test(m) ? 'not running' : m; };
+const say = (e) => { const m = String(e?.cause?.code || e?.message || e); return /ECONNREFUSED|fetch failed|ECONNRESET|EPIPE|bad port|EADDRNOTAVAIL|UND_ERR|other side closed|terminated/.test(m) ? 'not running' : /aborted due to timeout/.test(m) ? 'slow' : m; };
 async function status(n) {
   const [z, e] = await Promise.allSettled([n.rpc('getblockcount'), n.enforcer('GetChainTip', {})]);
   return { zside: z.status === 'fulfilled' ? { ok: true, height: z.value } : { ok: false, why: say(z.reason) }, enforcer: e.status === 'fulfilled' ? { ok: true, height: e.value.blockHeaderInfo.height } : { ok: false, why: say(e.reason) } };
 }
 
 class Wallets {
-  constructor(options) { this.options = options; this.file = new Store(path.join(options.home, 'wallets.json')); this.sessions = new Map(); this.file.get('wallets', [{ id: 'bitwindow', name: 'BitWindow', kind: 'bitwindow', open: true }]); this.file.save(); }
+  // folder: where the wallet files are kept, for the user to see
+  constructor(options) {
+    this.options = options; const { home } = options; this.file = new Store(path.join(home, 'wallets.json')); this.sessions = new Map();
+    this.file.get('wallets', [{ id: 'bitwindow', name: 'BitWindow', kind: 'bitwindow', open: true }]); this.file.save();
+    for (const x of fs.existsSync(path.join(home, 'open')) ? fs.readdirSync(path.join(home, 'open')) : []) if (/\.(new|old)$/.test(x)) fs.rmSync(path.join(home, 'open', x), { recursive: true, force: true }); // half done when the app was cut off; the wallet file is whole
+    const conn = () => ({ mode: 'bitwindow', ...this.file.get('connection', {}) });
+    this.engine = new Engine({ ...options, enforcer: () => this.addresses(conn()).enforcer, peers: () => (conn().mode === 'bitwindow' ? [options.network === 'regtest' ? '127.0.0.1:24098' : '127.0.0.1:4098'] : []) });
+  }
+  addresses(c) { return c.mode === 'own' ? c : { zside: ZSIDE, enforcer: c.mode === 'public' ? PUBLIC : this.options.enforcer || LOCAL }; }
   get list() { return this.file.data.wallets; }
   entry(id) { const e = this.list.find((w) => w.id === id); if (!e) throw new Error('No such wallet'); return e; }
-  open(id) { const e = this.entry(id); e.open = true; this.file.save(); let s = this.sessions.get(id); if (!s) { s = new Session(e, this.options); this.sessions.set(id, s); s.start(); } return s; }
-  async close(id) { const s = this.sessions.get(id); if (s?.wallet.sending) return { error: 'Wait until your payment has been sent.' }; this.entry(id).open = false; this.file.save(); this.sessions.delete(id); await s?.stop(); return {}; }
-  nameProblem(name, id) { const n = String(name ?? '').trim(); return !n ? 'Give the wallet a name.' : n.length > 40 ? 'That name is too long.' : this.list.some((w) => w.id !== id && w.name.toLowerCase() === n.toLowerCase()) ? 'You already have a wallet with that name.' : ''; }
-  rename(id, name) { const error = this.nameProblem(name, id); if (error) return { error }; this.entry(id).name = name.trim(); this.file.save(); return {}; }
-  add({ name, phrase, mode, restore }) {
-    const error = this.nameProblem(name); if (error) return { error };
-    const id = randomUUID(), dir = path.join(this.options.home, 'wallets', id); Runner.writeSeed(dir, phrase);
-    const data = new Store(path.join(dir, 'wallet-data.json')); data.data = { connection: { mode: mode === 'public' ? 'public' : 'bitwindow' }, ...(restore ? { restore: 'addresses' } : {}) }; data.save();
-    this.list.push({ id, name: name.trim(), kind: 'app', open: true, created: Math.floor(Date.now() / 1000) }); this.file.save(); this.open(id); return { id };
+  // open: ready to use.  locked: needs its password.  protect: made by version 0.3, has no password or file yet.
+  state(id) { const e = this.entry(id); return e.kind !== 'app' || this.sessions.has(id) ? 'open' : !e.file ? 'protect' : fs.existsSync(e.file) ? 'locked' : 'missing'; }
+  session(id) { const e = this.entry(id); let s = this.sessions.get(id); if (!s && e.kind !== 'app') { s = new Session(e, this); this.sessions.set(id, s); } return s; }
+  fileFor(name) { return path.join(this.options.folder, name.trim() + vault.EXT); }
+  nameProblem(name, file) {
+    const n = String(name ?? '').trim(); return !n ? 'Give the wallet a name.' : n.length > 40 ? 'That name is too long.' : /[/:\\\u0000-\u001f]/.test(n) || n.startsWith('.') ? 'A name cannot start with a dot, or contain / \\ or :' : file && fs.existsSync(file) ? 'There is already a wallet with that name in this folder.' : '';
   }
+  async unlock(id, password) { const e = this.entry(id); let r; try { r = await vault.open(e.file, password); } catch (x) { return { error: x.message }; } if (r.id !== id) return { error: 'This file now holds a different wallet. Close this tab and open the file again.' }; this.sessions.set(id, new Session(e, this, r.key)); return {}; }
+  async add({ name, phrase, mode, restore, password, again }) {
+    const error = this.nameProblem(name, this.fileFor(name)) || passwordProblem(password, again); if (error) return { error };
+    if (mode) { this.file.data.connection = { mode: mode === 'public' ? 'public' : 'bitwindow' }; }
+    const id = randomUUID(), file = this.fileFor(name), key = await vault.newKey(password); vault.save(file, id, key, { [SEED]: Buffer.from(phrase), [DATA]: Buffer.from(JSON.stringify(restore ? { restore: true } : {})) });
+    const e = { id, name: name.trim(), kind: 'app', open: true, file }; this.list.push(e); this.file.save(); this.sessions.set(id, new Session(e, this, key)); return { id };
+  }
+  openFile(file) { const id = vault.idOf(file), had = this.list.find((w) => w.id === id); if (had) { had.open = true; if (!fs.existsSync(had.file)) { had.file = file; had.name = path.basename(file, vault.EXT); this.file.save(); } this.file.save(); return id; } this.list.push({ id, name: path.basename(file, vault.EXT), kind: 'app', open: true, file }); this.file.save(); return id; }
+  rename(id, name) {
+    const e = this.entry(id); if (name.trim() === e.name) return {}; const file = e.file && path.join(path.dirname(e.file), name.trim() + vault.EXT), error = this.nameProblem(name, file && file.toLowerCase() !== e.file.toLowerCase() && file); if (error) return { error };
+    if (file) { fs.renameSync(e.file, file); e.file = file; } e.name = name.trim(); this.file.save(); return {};
+  }
+  async close(id) {
+    const s = this.sessions.get(id), e = this.entry(id); if (s?.wallet.sending) return { error: 'Wait until your payment has been sent.' };
+    if (e.kind === 'app' && !e.file) return { error: 'Choose a password for this wallet first.' };
+    if (s?.own && (this.engine.now === s || this.engine.target === s)) await this.engine.want(null); this.sessions.delete(id);
+    if (e.kind === 'app' && !e.old) this.file.data.wallets = this.list.filter((w) => w !== e); else e.open = false; this.file.save(); return {};
+  }
+
+  // A wallet from version 0.3 had its own blockchain and no password. The original is kept until the new one works.
+  async protect(id, password, again) {
+    const e = this.entry(id), error = passwordProblem(password, again); if (error) return { error }; if (e.file) return { error: 'This wallet already has a password.' };
+    const { home } = this.options, dir = path.join(home, 'wallets', id), data = JSON.parse(fs.readFileSync(path.join(dir, DATA), 'utf8')), shared = path.join(home, 'chain');
+    if (!fs.existsSync(path.join(dir, 'wallet', KEYS)) && !fs.existsSync(path.join(dir, SEED))) return { error: 'The keys of this wallet could not be found.' };
+    let name = e.name.replace(/[/:\\]/g, '-').replace(/^\.+/, '') || 'Wallet'; for (let i = 2; fs.existsSync(this.fileFor(name)); i++) name = e.name + ' ' + i;
+    const files = { ...readFiles(path.join(dir, 'wallet')), [DATA]: Buffer.from(JSON.stringify(data)) }; if (fs.existsSync(path.join(dir, SEED))) files[SEED] = fs.readFileSync(path.join(dir, SEED));
+    const key = await vault.newKey(password); vault.save(this.fileFor(name), id, key, files);
+    await Runner.clearLeftover(dir); if (!fs.existsSync(shared) && fs.existsSync(path.join(dir, 'chain'))) { fs.renameSync(path.join(dir, 'chain'), shared); if (data.seen && !data.restore) fs.writeFileSync(this.engine.readyFile, ''); }
+    if (!this.file.data.connection && data.connection) this.file.data.connection = data.connection;
+    Object.assign(e, { name, file: this.fileFor(name), old: true }); this.file.save(); this.sessions.set(id, new Session(e, this, key)); return {};
+  }
+  dropOld(e) { fs.rmSync(path.join(this.options.home, 'wallets', e.id), { recursive: true, force: true }); delete e.old; this.file.save(); }
   sending() { return [...this.sessions.values()].some((s) => s.wallet.sending); }
-  stopAll() { return Promise.all([...this.sessions.values()].map((s) => s.stop())); }
 }
 module.exports = { Wallets, Session, status, say, checkAddresses, PUBLIC };

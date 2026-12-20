@@ -1,4 +1,4 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
-const names = ['template', 'snapshot', 'status', 'labels', 'setLabel', 'newAddress', 'depositAddress', 'lookForCoins', 'copy', 'connection', 'testConnection', 'setConnection', 'exportLabels', 'importLabels', 'preview', 'prepare', 'confirm', 'hideLost', 'info', 'rename', 'closeWallet'];
-contextBridge.exposeInMainWorld('wallet', Object.fromEntries(names.map((n) => [n, (...args) => ipcRenderer.invoke(n, ...args)])));
+const names = ['template', 'snapshot', 'status', 'labels', 'setLabel', 'newAddress', 'depositAddress', 'lookForCoins', 'copy', 'connection', 'testConnection', 'setConnection', 'exportLabels', 'importLabels', 'preview', 'prepare', 'confirm', 'hideLost', 'info', 'rename', 'closeWallet', 'changePassword', 'showFile'];
+contextBridge.exposeInMainWorld('wallet', { ...Object.fromEntries(names.map((n) => [n, (...args) => ipcRenderer.invoke(n, ...args)])), onWake: (f) => { ipcRenderer.on('wake', () => f()); } });

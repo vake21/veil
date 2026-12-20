@@ -10,7 +10,7 @@ const DEPOSIT_WAIT = 50, REWARD_WAIT = 50, PRIVATE_WAIT = 3; // blocks before a 
 class Store {
   constructor(file) { this.file = file; try { this.data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { this.data = {}; } }
   get(k, d) { return (this.data[k] ??= d); }
-  save() { fs.mkdirSync(path.dirname(this.file), { recursive: true }); const tmp = this.file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(this.data), { mode: 0o600 }); fs.renameSync(tmp, this.file); }
+  save() { if (this.instead) return this.instead(); fs.mkdirSync(path.dirname(this.file), { recursive: true }); const tmp = this.file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(this.data), { mode: 0o600 }); fs.renameSync(tmp, this.file); }
 }
 
 class Wallet {
@@ -87,6 +87,7 @@ class Wallet {
     const events = this.store.get('privateEvents', []), input = { publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos, unconfirmedStxos, notes, txs, deposits, coinbases, parents, sent };
     let view = build({ ...input, privateEvents: events });
     // A change in the private balance that no public data explains is kept as its own row, once two checks agree on it
+    if (this.catchingUp) this.lastDiff = null;
     const diff = balance.total_shielded_sats - view.privateBook, tip = this.chain.at(-1), settled = !unconfirmedUtxos.length && !unconfirmedStxos.length && !sent.some((s) => s.height === null);
     if (diff && settled && !this.catchingUp && this.lastDiff === diff + tip) { const now = this.store.get('seen', false) || diff < 0; events.push({ id: events.length + 1, delta: diff, height: now ? this.chain.length - 1 : null, time: now ? Math.floor(Date.now() / 1000) : 0 }); view = build({ ...input, privateEvents: events }); this.lastDiff = null; } else this.lastDiff = diff ? diff + tip : null;
     if (!diff && !this.catchingUp) this.store.data.seen = true;
