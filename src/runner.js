@@ -1,6 +1,7 @@
 // Runs one zSide node for one wallet: starts it, restarts it if it stops, and shuts it down with the app.
 'use strict';
 const { spawn, execFileSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), net = require('node:net'), dgram = require('node:dgram');
+const { through } = require('./relay');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const freeTcp = () => new Promise((ok, no) => { const s = net.createServer(); s.once('error', no); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const freeUdp = () => new Promise((ok, no) => { const s = dgram.createSocket('udp4'); s.once('error', no); s.bind(0, () => { const { port } = s.address(); s.close(() => ok(port)); }); });
@@ -26,16 +27,20 @@ class Runner {
     try {
       await this.clearLeftover();
       const chain = path.join(this.dir, 'chain'), keys = path.join(this.dir, 'wallet'); for (const d of [chain, keys]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
-      const rpc = await freeTcp(), p2p = await freeUdp(); if (!this.wanted) return;
-      const args = ['--headless', '--network', this.network, '--datadir', chain, '--wallet-dir', keys, '--mainchain-grpc-url', this.enforcer(), '--net-addr', '0.0.0.0:' + p2p, '--rpc-addr', '127.0.0.1:' + rpc, '--private-rpc-addr', '127.0.0.1:' + rpc, '--log-level', 'WARN', ...this.peers().flatMap((p) => ['--add-peer', p])];
+      const rpc = await freeTcp(), p2p = await freeUdp(), enforcer = await through(this.enforcer()); if (!this.wanted) return;
+      const args = ['--headless', '--network', this.network, '--datadir', chain, '--wallet-dir', keys, '--mainchain-grpc-url', enforcer, '--net-addr', '0.0.0.0:' + p2p, '--rpc-addr', '127.0.0.1:' + rpc, '--private-rpc-addr', '127.0.0.1:' + rpc, '--log-level', 'DEBUG', ...this.peers().flatMap((p) => ['--add-peer', p])];
       if (fs.existsSync(this.seedFile)) args.push('--mnemonic-seed-phrase-path', this.seedFile);
       const c = this.child = spawn(this.binary, args, { stdio: ['ignore', 'pipe', 'pipe'] }), began = Date.now(); let tail = '';
-      const keep = (d) => { tail = (tail + d).slice(-4000); }; c.stdout.on('data', keep); c.stderr.on('data', keep);
+      this.progress = null;
+      // The node says how many eCash block headers it still has to fetch. It asks for them newest first, so the first number is the whole job.
+      const keep = (d) => { tail = (tail + d).slice(-4000); const m = [...String(d).matchAll(/\((\d+) remaining\)/g)].at(-1); if (m) { const left = Number(m[1]); this.progress = { left, all: Math.max(left, this.progress?.all || 0) }; } }; c.stdout.on('data', keep); c.stderr.on('data', keep);
       if (c.pid) fs.writeFileSync(this.pidFile, String(c.pid));
       let over = false; const ended = () => {
         if (over) return; over = true; fs.rmSync(this.pidFile, { force: true }); if (this.child === c) this.child = null; if (!this.wanted) return;
         this.fails = Date.now() - began > 60000 ? 1 : this.fails + 1;
-        this.why = /connect error|Connection refused|transport error|dns error|timed out/i.test(tail) ? 'enforcer' : 'stopped'; this.tail = tail.slice(-600);
+        // Other zSide nodes time out all the time, which says nothing about the enforcer
+        const said = tail.replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.trim() && !/net_task|net::peer|lib\/net\/| DEBUG /.test(l)).join('\n');
+        this.why = /connect error|Connection refused|transport error|dns error|timed out|tonic|status: /i.test(said) ? 'enforcer' : 'stopped'; this.tail = said.slice(-600);
         this.timer = setTimeout(() => this.start(), Math.min(20000, 2000 * this.fails));
       };
       c.once('exit', ended); c.once('error', (e) => { tail += e.message; ended(); });

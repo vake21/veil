@@ -37,6 +37,12 @@ class Session {
     return 'Starting this wallet\u2019s zSide node\u2026';
   }
 
+  // The first start fetches every eCash block header, and the node only saves them once it has them all
+  gettingHeaders() {
+    const p = this.runner.progress, far = p && p.all > 1000 ? Math.floor(100 * (1 - p.left / p.all)) : null;
+    return `Getting ready for the first time${far === null ? '' : ': ' + far + '% of the eCash block headers'}. This takes ${this.config().mode === 'public' ? 'about 5 minutes with the public server' : 'a minute or two'}. Keep the app open, or it has to start over.`;
+  }
+
   // New blocks still pouring in means the node has not caught up yet
   catchingUp(height) { const now = Date.now(); if (height !== this.move.height) this.move = { height, at: now, jump: this.move.height < 0 || height - this.move.height > 2 || (this.move.jump && now - this.move.at < 20000) }; return height === 0 || (this.move.jump && now - this.move.at < 20000); }
 
@@ -59,7 +65,7 @@ class Session {
       if (!w.catchingUp && this.store.get('restore', '') === 'look') { await w.lookForCoins(20, 5); this.store.data.restore = ''; this.store.save(); }
       let s = await w.snapshot(); if (await this.topUp(s)) s = await w.snapshot();
       const waiting = this.store.get('restore', '') !== '';
-      return { ...s, syncing: w.catchingUp || waiting ? (height ? `Catching up with zSide: ${height.toLocaleString('en-US')} blocks so far.` : 'Getting the zSide blockchain. This usually takes a few minutes the first time.') + (waiting ? ' Your coins appear when it is done.' : ' Your balance may be incomplete until it is done.') : '' };
+      return { ...s, syncing: w.catchingUp || waiting ? (height ? `Catching up with zSide: ${height.toLocaleString('en-US')} blocks so far.` : this.gettingHeaders()) + (waiting ? ' Your coins appear when it is done.' : ' Your balance may be incomplete until it is done.') : '' };
     } catch (e) { const why = say(e); return why === 'not running' ? { error: why, help: this.help(!!w.last) } : { error: why, help: 'Could not read the wallet: ' + why }; }
   }
   async setConnection(c) {

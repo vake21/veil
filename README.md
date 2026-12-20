@@ -6,6 +6,7 @@ An easy Mac wallet for zSide, the private sidechain of eCash. It shows a wallet,
 - Every wallet is a tab with its own page, folder and zSide node (`src/wallets.js`, `src/runner.js`). Its recovery phrase is shown once and never kept; the node stores the key without a password, in the wallet's own folder.
 - The BitWindow tab shows the wallet inside BitWindow instead, through the zSide node on `127.0.0.1:6098`.
 - eCash data comes from an enforcer: BitWindow's (`127.0.0.1:50051`), your own, or the public one at seed.ecash.eu.com.
+- `src/relay.js` sits between the node and an enforcer on the internet and repeats failed requests, because the node starts its first sync over at any single failure.
 - `build/thunder-orchard` is the zSide node (version 0.19.3, MIT, LayerTwo Labs). It is not in git: copy it from BitWindow before running or packaging.
 - `src/node.js` lists every node command the app may use. `src/history.js` rebuilds the history and has no network access. `src/spend.js` prepares payments: amounts, addresses, coin choice and the exact transaction to sign. A payment is fixed on the review page and can be confirmed once.
 - `ZSIDE_SHOT=folder npx electron . --user-data-dir=folder/data` clicks through every page and saves pictures. They show the real wallet, so do not share them.
