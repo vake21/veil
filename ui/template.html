@@ -1,0 +1,193 @@
+<div style="min-height: 100vh; box-sizing: border-box; background: #121212; color: #f2f2f2; font-family: Open Sans, system-ui, sans-serif; font-size: 15px; line-height: 1.5">
+<header>
+<div style="background: #0a0a0a; min-height: 56px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #e8a84a">zSide Wallet</div>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 24px; border-bottom: 1px solid #2c2c2c">
+<sc-for list="{{nav}}" as="n">
+<button onClick="{{n.go}}" aria-current="{{n.current}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 10px; background: {{n.bg}}; color: {{n.fg}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg>{{n.label}}</button>
+</sc-for>
+</nav>
+</header>
+
+<main style="max-width: 1440px; margin: 0 auto; padding: 28px 28px 48px; box-sizing: border-box">
+<sc-if value="{{problem}}"><div role="alert" style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 14px 16px; margin-bottom: 20px">{{problem}}</div></sc-if>
+
+<sc-if value="{{isTxs}}">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<sc-if value="{{missingText}}"><div role="status" style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 14px 16px">{{missingText}}</div></sc-if>
+<section style="display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: flex-start">
+<div style="flex: 1 1 360px">
+<h1 style="margin: 0 0 14px; color: #e8a84a; font-size: 26px; line-height: 1.2">Transactions</h1>
+<dl style="margin: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">Balance:</dt><dd style="margin: 0">{{bal}} ECX</dd></div>
+<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #7fdccb">Private:</dt><dd style="margin: 0">{{privBal}} ECX</dd></div>
+<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #d0d0d0">Public:</dt><dd style="margin: 0">{{pubBal}} ECX</dd></div>
+<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">Mempool:</dt><dd style="margin: 0">{{memBal}} ECX</dd></div>
+<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">Transactions:</dt><dd style="margin: 0">{{txCount}}</dd></div>
+</dl>
+</div>
+<div style="flex: 1 1 420px; min-width: 0"><svg viewBox="0 0 600 176" fill="none" role="img" aria-label="Balance over time" style="width: 100%; display: block"><g stroke="#4a4a4a" stroke-dasharray="5 4"><path d="{{bc.grid}}"></path></g><path d="M44 8V148H590" stroke="#a3a3a3" stroke-width="1.5"></path><sc-for list="{{bc.ticks}}" as="k"><text x="36" y="{{k.y}}" text-anchor="end" fill="#e0e0e0" font-size="13">{{k.t}}</text></sc-for><path d="{{bc.line}}" stroke="#e8a84a" stroke-width="2"></path><text x="50" y="170" fill="#e0e0e0" font-size="13">{{bc.from}}</text><text x="590" y="170" text-anchor="end" fill="#e0e0e0" font-size="13">{{bc.to}}</text></svg></div>
+</section>
+<div style="overflow-x: auto; background: #1d1d1d; border: 1px solid #3a3a3a; border-radius: 8px; min-height: 420px">
+<table class="t" style="width: 100%; min-width: 900px">
+<thead><tr>
+<th scope="col" aria-sort="{{ts.date.aria}}" style="width: 18%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{ts.date.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Date<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{ts.date.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{ts.type.aria}}" style="width: 18%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{ts.type.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Type<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{ts.type.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{ts.label.aria}}" style="width: 30%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{ts.label.sort}}" style="width: 100%; min-height: 44px; padding: 0 23px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Label<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{ts.label.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{ts.value.aria}}" style="width: 17%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{ts.value.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-end">Value<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{ts.value.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{ts.bal.aria}}" style="width: 17%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{ts.bal.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-end">Balance<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{ts.bal.arrow}}</span></button></th>
+</tr></thead>
+<tbody>
+<sc-for list="{{txs}}" as="t"><tr onClick="{{t.open}}">
+<td style="padding: 4px 14px; height: 40px; "><button style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums">{{t.dateText}}</button></td>
+<td style="padding: 4px 14px; height: 40px; color: {{t.typeColor}}; white-space: nowrap">{{t.type}}</td>
+<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="{{t.title}}" title="Click to add a label" value="{{t.label}}" onChange="{{t.setLabel}}" onClick="{{stop}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
+<td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: {{t.color}}">{{t.valueText}}</td>
+<td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{t.balText}}</td>
+</tr></sc-for>
+</tbody>
+</table>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isUtxos}}">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<section style="display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: flex-start">
+<div style="flex: 1 1 360px">
+<h1 style="margin: 0 0 14px; color: #e8a84a; font-size: 26px; line-height: 1.2">Unspent Transaction Outputs</h1>
+<dl style="margin: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">Balance:</dt><dd style="margin: 0">{{bal}} ECX</dd></div>
+<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #7fdccb">Private:</dt><dd style="margin: 0">{{privBal}} ECX</dd></div>
+<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #d0d0d0">Public:</dt><dd style="margin: 0">{{pubBal}} ECX</dd></div>
+<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">Mempool:</dt><dd style="margin: 0">{{memBal}} ECX</dd></div>
+<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">UTXOs:</dt><dd style="margin: 0">{{utxoCount}}</dd></div>
+</dl>
+</div>
+<div style="flex: 1 1 420px; min-width: 0"><svg viewBox="0 0 600 176" fill="none" role="img" aria-label="Size of each coin, coloured by private or public" style="width: 100%; display: block"><g stroke="#4a4a4a" stroke-dasharray="5 4"><path d="{{uc.grid}}"></path></g><path d="M44 8V148H590" stroke="#a3a3a3" stroke-width="1.5"></path><sc-for list="{{uc.ticks}}" as="k"><text x="36" y="{{k.y}}" text-anchor="end" fill="#e0e0e0" font-size="13">{{k.t}}</text></sc-for><sc-for list="{{uc.bars}}" as="b"><rect x="{{b.x}}" y="{{b.y}}" width="{{b.w}}" height="{{b.h}}" fill="{{b.fill}}"></rect><text x="{{b.cx}}" y="168" text-anchor="middle" fill="#e0e0e0" font-size="13">{{b.kind}}</text></sc-for></svg></div>
+</section>
+<div style="overflow-x: auto; background: #1d1d1d; border: 1px solid #3a3a3a; border-radius: 8px; min-height: 420px">
+<table class="t" style="width: 100%; min-width: 900px">
+<thead><tr>
+<th scope="col" aria-sort="{{us.date.aria}}" style="width: 15%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.date.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Date<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.date.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{us.type.aria}}" style="width: 10%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.type.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Type<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.type.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{us.output.aria}}" style="width: 14%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.output.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Output<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.output.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{us.addr.aria}}" style="width: 22%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.addr.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Address<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.addr.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{us.label.aria}}" style="width: 24%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.label.sort}}" style="width: 100%; min-height: 44px; padding: 0 23px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Label<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.label.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{us.value.aria}}" style="width: 15%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.value.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-end">Value<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.value.arrow}}</span></button></th>
+</tr></thead>
+<tbody>
+<sc-for list="{{coins}}" as="c"><tr style="cursor: default">
+<td style="padding: 4px 14px; height: 40px; "><span style="white-space: nowrap; font-variant-numeric: tabular-nums">{{c.dateText}}</span></td>
+<td style="padding: 4px 14px; height: 40px; color: {{c.typeColor}}; font-weight: 600">{{c.type}}</td>
+<td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap">{{c.output}}</td>
+<td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap">{{c.addr}}</td>
+<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="Add a label" value="{{c.label}}" onChange="{{c.setLabel}}" onClick="{{stop}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
+<td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{c.valueText}}</td>
+</tr></sc-for>
+</tbody>
+</table>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isTx}}">
+<div style="display: flex; flex-direction: column; gap: 24px">
+<button onClick="{{goTxs}}" style="align-self: flex-start; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Back to Transactions</button>
+<div><h1 style="margin: 0; color: #e8a84a; font-size: 26px; line-height: 1.2">{{tx.label}}</h1><div style="color: #b5b5b5; margin-top: 4px">{{tx.title}} · {{tx.date}} · {{tx.status}}</div></div>
+<section style="display: flex; flex-wrap: wrap; gap: 14px">
+<div style="flex: 1 1 200px; background: #1d1d1d; border-radius: 14px; padding: 18px 20px"><div style="color: #b5b5b5">Amount</div><div style="font-size: 24px; font-weight: 700">{{tx.amount}}</div></div>
+<div style="flex: 1 1 200px; background: #1d1d1d; border-radius: 14px; padding: 18px 20px"><div style="color: #b5b5b5">Fee</div><div style="font-size: 24px; font-weight: 700">{{tx.fee}}</div><div style="color: #b5b5b5; font-size: 14px">{{tx.feeNote}}</div></div>
+<div style="flex: 1 1 200px; background: #1d1d1d; border-radius: 14px; padding: 18px 20px"><div style="color: #b5b5b5">{{tx.chain}} block</div><div style="font-size: 24px; font-weight: 700">{{tx.block}}</div></div>
+</section>
+<section style="background: #1d1d1d; border-radius: 14px; padding: 20px; overflow-x: auto">
+<div style="min-width: 880px">
+<div style="display: flex; justify-content: space-between; margin-bottom: 12px"><h2 style="margin: 0; font-size: 17px">Inputs</h2><h2 style="margin: 0; font-size: 17px; width: calc(50% - 124px)">Outputs</h2></div>
+<div style="display: flex; align-items: center">
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{tx.ins}}" as="i"><div style="height: 76px; box-sizing: border-box; background: #2a2a2a; border-radius: 10px; padding: 13px 14px"><div style="display: flex; justify-content: space-between; gap: 12px; white-space: nowrap"><span style="font-weight: 600; color: {{i.color}}">{{i.kind}}</span><span style="font-weight: 600">{{i.amount}}</span></div><div style="font-family: Inconsolata, monospace; font-size: 13px; color: #c4c4c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{i.addr}}</div></div></sc-for>
+</div>
+<svg width="70" height="{{tx.h}}" fill="none" stroke="#8a8a8a" stroke-width="1.5" aria-hidden="true" style="flex: none"><path d="{{tx.dIn}}"></path></svg>
+<div style="width: 108px; flex: none; text-align: center; font-weight: 600">Transaction</div>
+<svg width="70" height="{{tx.h}}" fill="none" stroke="#8a8a8a" stroke-width="1.5" aria-hidden="true" style="flex: none"><path d="{{tx.dOut}}"></path></svg>
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{tx.flow}}" as="o"><div style="height: 76px; box-sizing: border-box; background: #2a2a2a; border-radius: 10px; padding: 13px 14px"><div style="display: flex; justify-content: space-between; gap: 12px; white-space: nowrap"><span style="font-weight: 600; color: {{o.color}}">{{o.kind}}</span><span style="font-weight: 600">{{o.amount}}</span></div><div style="font-family: Inconsolata, monospace; font-size: 13px; color: #c4c4c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{o.addr}}</div></div></sc-for>
+</div>
+</div>
+</div>
+</section>
+<p style="margin: 0; color: #c4c4c4; max-width: 65ch">{{tx.note}}</p>
+<div style="color: #b5b5b5; font-size: 14px">Transaction ID <span class="mono" style="color: #f2f2f2">{{tx.id}}</span></div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSend}}"><div style="max-width: 720px; display: flex; flex-direction: column; gap: 16px"><h1 style="margin: 0; color: #e8a84a; font-size: 26px">Send</h1><div style="background: #1d1d1d; border-radius: 14px; padding: 22px 24px"><strong>Not ready yet.</strong> This version can only show your wallet. Sending comes next. Until then, send from zSide in BitWindow, and it will show up here.</div></div></sc-if>
+
+<sc-if value="{{isReceive}}">
+<div style="max-width: 620px; display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0; color: #e8a84a; font-size: 26px">Receive</h1>
+<div role="group" aria-label="Address type" style="display: flex; gap: 4px; background: #1d1d1d; border-radius: 10px; padding: 4px">
+<button onClick="{{recvPriv}}" aria-pressed="{{rp}}" style="flex: 1; min-height: 46px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; background: {{rpBg}}; color: #f2f2f2">Private (recommended)</button>
+<button onClick="{{recvPub}}" aria-pressed="{{rq}}" style="flex: 1; min-height: 46px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; background: {{rqBg}}; color: #f2f2f2">Public</button>
+</div>
+<div style="background: #1d1d1d; border-radius: 14px; padding: 26px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center">
+<div style="width: 180px; height: 180px; border-radius: 10px; background: #f2f2f2; display: flex; align-items: center; justify-content: center"><img src="{{qr}}" alt="QR code of the address" style="width: 164px; height: 164px; image-rendering: pixelated"></div>
+<div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-family: Inconsolata, monospace; font-size: 15px; overflow-wrap: anywhere">{{recvAddr}}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px"><button onClick="{{copyRecv}}" style="min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #e8a84a; color: #111; font-weight: 700; cursor: pointer">{{copyText}}</button><button onClick="{{newAddr}}" style="min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">New address</button></div>
+</div>
+</div>
+<p style="margin: 0; color: #c4c4c4">{{recvNote}}</p>
+</div>
+</sc-if>
+
+<sc-if value="{{isPrivacy}}"><div style="max-width: 720px; display: flex; flex-direction: column; gap: 16px"><h1 style="margin: 0; color: #e8a84a; font-size: 26px">Privacy</h1><div style="background: #1d1d1d; border-radius: 14px; padding: 22px 24px"><strong>Not ready yet.</strong> This version can only show your wallet. Making coins private or public comes next. Until then, use zSide in BitWindow, and it will show up here.</div></div></sc-if>
+
+<sc-if value="{{isMove}}">
+<div style="display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0; color: #e8a84a; font-size: 26px">Move to or from eCash</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section style="flex: 1 1 320px; background: #1d1d1d; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 20px">Deposit</h2>
+<p style="margin: 0; color: #c4c4c4">Paste this deposit address into eCash Nest's Deposit page. Coins arrive as public, and you can make them private afterwards. You can spend them after 50 eCash blocks, about 8 hours.</p>
+<div style="background: #2a2a2a; border-radius: 10px; padding: 14px; font-family: Inconsolata, monospace; font-size: 14px; overflow-wrap: anywhere">{{depAddr}}</div>
+<button onClick="{{copyDep}}" style="align-self: flex-start; min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #e8a84a; color: #111; font-weight: 700; cursor: pointer">{{copyDepText}}</button>
+</section>
+<section style="flex: 1 1 320px; background: #1d1d1d; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 20px">Withdraw</h2><p style="margin: 0"><strong>Not ready yet.</strong> This version can only show your wallet. Until withdrawals are added, use zSide in BitWindow.</p></section>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isAddrs}}">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0; color: #e8a84a; font-size: 26px; line-height: 1.2">Addresses</h1>
+<p style="margin: 0; color: #c4c4c4">The receive lists show your used addresses, then up to 20 unused ones. Click an address to copy it. zSide makes a change address only when a payment needs one.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 24px 20px">
+<sc-for list="{{addrGroups}}" as="g">
+<section style="min-width: 0">
+<h2 style="margin: 0 0 10px; font-size: 17px; color: {{g.color}}">{{g.title}}</h2>
+<div class="sb" style="overflow: auto; background: #1d1d1d; border: 1px solid #3a3a3a; border-radius: 8px; height: 330px">
+<table class="t" style="width: 100%; min-width: 560px">
+<thead><tr><th scope="col" style="width: 28%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a">Address</th><th scope="col" style="width: 43%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a; padding-left: 23px">Label</th><th scope="col" style="width: 8%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a; text-align: right">Txs</th><th scope="col" style="width: 21%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a; text-align: right">Value</th></tr></thead>
+<tbody><sc-for list="{{g.rows}}" as="a"><tr style="color: {{a.fg}}; cursor: default">
+<td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap"><button onClick="{{a.copy}}" title="{{a.full}}" style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit">{{a.addr}}</button></td>
+<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="Add a label" value="{{a.label}}" onChange="{{a.setLabel}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
+<td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{a.count}}</td>
+<td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{a.valueText}}</td>
+</tr></sc-for></tbody>
+</table>
+</div>
+</section>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSettings}}"><div style="max-width: 820px; display: flex; flex-direction: column; gap: 18px"><h1 style="margin: 0; color: #e8a84a; font-size: 26px; line-height: 1.2">Settings</h1>
+<section style="background: #1d1d1d; border-radius: 14px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 18px">Connection</h2><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><div style="flex: 0 0 170px; color: #c4c4c4">Connect through</div><div style="flex: 1 1 280px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><div role="group" aria-label="Connection" style="display: flex; flex-wrap: wrap; gap: 4px; background: #121212; border-radius: 10px; padding: 4px"><sc-for list="{{conns}}" as="k"><button onClick="{{k.go}}" aria-pressed="{{k.on}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: {{k.bg}}; color: #f2f2f2; font-weight: 600; cursor: pointer">{{k.label}}</button></sc-for></div></div></div><sc-if value="{{cBit}}"><p style="margin: 0; color: #c4c4c4">Uses the zSide wallet, eCash node and enforcer that BitWindow runs on this computer. Keep BitWindow open while you use this wallet.</p></sc-if><sc-if value="{{cOwn}}"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><div style="flex: 0 0 170px; color: #c4c4c4">zSide node</div><div style="flex: 1 1 280px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><input aria-label="zSide node address" value="{{ownZ}}" onChange="{{setOwnZ}}" style="flex: 1 1 240px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background-color: #121212; color: #f2f2f2; box-sizing: border-box"></div></div><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><div style="flex: 0 0 170px; color: #c4c4c4">Enforcer</div><div style="flex: 1 1 280px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><input aria-label="Enforcer address" value="{{ownE}}" onChange="{{setOwnE}}" style="flex: 1 1 240px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background-color: #121212; color: #f2f2f2; box-sizing: border-box"></div></div><p style="margin: 0; color: #c4c4c4">The zSide node holds your keys, so it has to run on this computer. The enforcer can be elsewhere if its address starts with https.</p></sc-if><sc-if value="{{cPub}}"><p style="margin: 0; color: #c4c4c4"><strong>Not ready yet.</strong> This will let the wallet work without BitWindow.</p></sc-if><sc-if value="{{cLive}}"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><div style="flex: 0 0 170px; color: #c4c4c4">zSide node</div><div style="flex: 1 1 280px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><span style="color: {{zColor}}">{{zText}}</span></div></div><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><div style="flex: 0 0 170px; color: #c4c4c4">Enforcer</div><div style="flex: 1 1 280px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><span style="color: {{eColor}}">{{eText}}</span></div></div><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><div style="flex: 0 0 170px; color: #c4c4c4"><br></div><div style="flex: 1 1 280px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><button onClick="{{testConn}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Test Connection</button><sc-if value="{{cSave}}"><button onClick="{{saveConn}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #e8a84a; color: #111; font-weight: 600; cursor: pointer">Use these addresses</button></sc-if><span role="status" style="color: #ffdf9e">{{connError}}</span></div></div></sc-if></section>
+<section style="background: #1d1d1d; border-radius: 14px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 18px">Look for missing coins</h2><p style="margin: 0; color: #c4c4c4">After a wallet is restored or updated, coins on older addresses can be missing. This adds new public addresses to your wallet, 20 at a time, and checks each one for coins. It cannot spend anything.</p><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><button onClick="{{look}}" disabled="{{looking}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Look for coins</button><span role="status">{{lookText}}</span></div></section>
+<section style="background: #1d1d1d; border-radius: 14px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 18px">Labels</h2><p style="margin: 0; color: #c4c4c4">Your recovery phrase does not bring back labels, so save a copy of them too.</p><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><button onClick="{{expLabels}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Export labels…</button><button onClick="{{impLabels}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Import labels…</button><span role="status">{{labelText}}</span></div></section>
+<section style="background: #1d1d1d; border-radius: 14px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 18px">Recovery phrase</h2><p style="margin: 0; color: #c4c4c4">Your coins are held by the zSide wallet in BitWindow, so the recovery phrase is still shown and backed up there.</p></section>
+</div></sc-if>
+
+</main>
+</div>

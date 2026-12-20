@@ -1,0 +1,24 @@
+@font-face{font-family:'Open Sans';font-weight:400;src:url(fonts/OpenSans-Regular.ttf)}
+@font-face{font-family:'Open Sans';font-weight:600;src:url(fonts/OpenSans-SemiBold.ttf)}
+@font-face{font-family:'Open Sans';font-weight:700;src:url(fonts/OpenSans-Bold.ttf)}
+@font-face{font-family:Inconsolata;src:url(fonts/Inconsolata-Regular.ttf)}
+:root{color-scheme:dark}
+body{margin:0;background:#121212}
+select{appearance:none;-webkit-appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23f2f2f2' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.fs{appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer}
+.fs::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#5a5a5a}
+.fs::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:#e8a84a}
+.fs::-moz-range-track{height:6px;border-radius:3px;background:#5a5a5a}
+.fs::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#e8a84a}
+a{color:#e8a84a}a:hover{color:#f0b863}
+button,input,select{font:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #e8a84a;outline-offset:2px}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t tbody tr{cursor:pointer}
+.lb{text-overflow:ellipsis;border:1px solid transparent;background:transparent;color:inherit}
+.lb:hover{border-color:#6a6a6a}
+.lb:focus{border-color:#e8a84a}
+.sb thead th{position:sticky;top:0;z-index:1;background:#1d1d1d}
+.mono{font-family:Inconsolata,monospace;overflow-wrap:anywhere;user-select:text}
+button:disabled{cursor:default!important}
