@@ -5,7 +5,7 @@ const View = (() => {
   const get = (p, c) => p.trim().split('.').reduce((o, k) => (o == null ? o : o[k]), c);
   let handlers = [];
   const fill = (t, c) => t
-    .replace(/ (onClick|onChange)="\{\{(.*?)\}\}"/g, (_, n, p) => { const f = get(p, c); return typeof f === 'function' ? ` data-${n.toLowerCase()}="${handlers.push(f) - 1}"` : ''; })
+    .replace(/ (onClick|onChange|onCommit)="\{\{(.*?)\}\}"/g, (_, n, p) => { const f = get(p, c); return typeof f === 'function' ? ` data-${n.toLowerCase()}="${handlers.push(f) - 1}"` : ''; })
     .replace(/ (disabled|checked|readonly)="\{\{(.*?)\}\}"/g, (_, n, p) => (get(p, c) ? ` ${n}=""` : ''))
     .replace(/ (aria-current)="\{\{(.*?)\}\}"/g, (_, n, p) => (get(p, c) ? ` ${n}="${esc(get(p, c))}"` : ''))
     .replace(/\{\{(.*?)\}\}/g, (_, p) => { const v = get(p, c); if (v === undefined) console.error('Missing in template: ' + p); return esc(v ?? ''); });
@@ -36,7 +36,7 @@ const View = (() => {
   }
   function listen(root) {
     const run = (kind) => (e) => { let stop = false; for (let n = e.target; n && n !== root && !stop; n = n.parentElement) { if (n.disabled) return; const i = n.dataset?.[kind]; if (i !== undefined) handlers[i]({ target: e.target, stopPropagation: () => { stop = true; } }); } };
-    root.addEventListener('click', run('onclick')); root.addEventListener('input', run('onchange'));
+    root.addEventListener('click', run('onclick')); root.addEventListener('input', run('onchange')); root.addEventListener('change', run('oncommit')); // oncommit: Enter, or leaving the box
   }
   return { render, listen };
 })();

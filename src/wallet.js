@@ -7,6 +7,8 @@ const { plan, buildPublic, txidOf, rewardId, idOfText } = require('./spend');
 
 const DEPOSIT_WAIT = 50, REWARD_WAIT = 50, PRIVATE_WAIT = 3; // blocks before a coin can be spent, as the zSide node counts them
 
+const labels = require('./labels');
+
 class Store {
   constructor(file) { this.file = file; try { this.data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { this.data = {}; } }
   get(k, d) { return (this.data[k] ??= d); }
@@ -103,8 +105,9 @@ class Wallet {
     const missing = utxos.filter((u) => !u.output.content.Withdrawal && !listedKeys.has(opKey(u.outpoint)) && !spending.has(opKey(u.outpoint)));
     await this.markReady(view.coins, { listedKeys, deposits, coinbases });
     const locked = listed.filter((u) => taken.has(opKey(u.outpoint))).map((u) => ({ key: opKey(u.outpoint), value: u.output.content.Value, locked: true }));
+    const seen = new Set(this.store.get('labelSeen', [])); labels.arrive(this.store.get('labels', {}), view, seen); this.store.data.labelSeen = [...seen];
     this.store.save();
-    return this.last = { ...view, locked, lost: this.store.get('sent', []).filter((s) => (s.lost || s.gone) && !s.hide).length, height: this.chain.length, missing: { count: missing.length, value: missing.reduce((a, u) => a + u.output.content.Value, 0) }, nodeBalance: balance, addressCount: publicAddrs.length };
+    return this.last = { ...view, labels: this.store.get('labels', {}), locked, lost: this.store.get('sent', []).filter((s) => (s.lost || s.gone) && !s.hide).length, height: this.chain.length, missing: { count: missing.length, value: missing.reduce((a, u) => a + u.output.content.Value, 0) }, nodeBalance: balance, addressCount: publicAddrs.length };
   }
 
   // Says which coins can be spent now, and why the others cannot

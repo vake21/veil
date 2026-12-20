@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, WebContentsView, ipcMain, dialog, Menu, clipboard, shell: finder } = require('electron');
 const fs = require('node:fs'), path = require('node:path');
-const { connect } = require('./src/node'), { Wallets, status, say, checkAddresses } = require('./src/wallets'), phrase = require('./src/phrase');
+const { connect } = require('./src/node'), { Wallets, status, say, checkAddresses } = require('./src/wallets'), phrase = require('./src/phrase'), labels = require('./src/labels');
 
 // 'regtest' is a private practice chain with fake coins, for testing only
 const NETWORK = !app.isPackaged && process.env.ZSIDE_NET === 'regtest' ? 'regtest' : 'mainnet', TABS = 52;
@@ -15,7 +15,7 @@ const pages = {
   snapshot: (s) => s.snapshot(),
   status: (s) => status(s.wallet.node),
   labels: (s) => s.store.get('labels', {}),
-  setLabel: (s, key, text) => { if (typeof key !== 'string' || typeof text !== 'string') return; const l = s.store.get('labels', {}); if (text.trim()) l[key] = text.slice(0, 500); else delete l[key]; s.store.save(); },
+  setLabel: (s, key, text, carry) => { if (typeof key !== 'string' || typeof text !== 'string' || !/^(tx|coin|addr):/.test(key)) return; const l = labels.set(s.store.get('labels', {}), carry === true ? s.wallet?.last : null, key, text); s.store.save(); return l; },
   newAddress: (s, priv) => s.wallet.node.rpc(priv ? 'get_new_shielded_address' : 'get_new_transparent_address'),
   depositAddress: (s, addr) => s.wallet.node.rpc('format_deposit_address', addr),
   preview: (s, kind, args) => s.wallet.preview(kind, args),

@@ -42,7 +42,7 @@
 <sc-for list="{{txs}}" as="t"><tr onClick="{{t.open}}">
 <td style="padding: 4px 14px; height: 40px; "><button style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums">{{t.dateText}}</button></td>
 <td style="padding: 4px 14px; height: 40px; color: {{t.typeColor}}; white-space: nowrap">{{t.type}}</td>
-<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="{{t.title}}" title="Click to add a label" value="{{t.label}}" onChange="{{t.setLabel}}" onClick="{{stop}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
+<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="{{t.title}}" title="Click to add a label" value="{{t.label}}" onChange="{{t.setLabel}}" onCommit="{{t.carry}}" onClick="{{stop}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
 <td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: {{t.color}}">{{t.valueText}}</td>
 <td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{t.balText}}</td>
 </tr></sc-for>
@@ -83,7 +83,7 @@
 <td style="padding: 4px 14px; height: 40px; color: {{c.typeColor}}; font-weight: 600">{{c.type}}</td>
 <td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap">{{c.output}}</td>
 <td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap">{{c.addr}}</td>
-<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="Add a label" value="{{c.label}}" onChange="{{c.setLabel}}" onClick="{{stop}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
+<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="Add a label" value="{{c.label}}" onChange="{{c.setLabel}}" onCommit="{{c.carry}}" onClick="{{stop}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
 <td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{c.valueText}}</td>
 </tr></sc-for>
 </tbody>
@@ -286,7 +286,7 @@
 <thead><tr><th scope="col" style="width: 28%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a">Address</th><th scope="col" style="width: 43%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a; padding-left: 23px">Label</th><th scope="col" style="width: 8%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a; text-align: right">Txs</th><th scope="col" style="width: 21%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a; text-align: right">Value</th></tr></thead>
 <tbody><sc-for list="{{g.rows}}" as="a"><tr style="color: {{a.fg}}; cursor: default">
 <td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap"><button onClick="{{a.copy}}" title="{{a.full}}" style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit">{{a.addr}}</button></td>
-<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="Add a label" value="{{a.label}}" onChange="{{a.setLabel}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
+<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="Add a label" value="{{a.label}}" onChange="{{a.setLabel}}" onCommit="{{a.carry}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
 <td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{a.count}}</td>
 <td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{a.valueText}}</td>
 </tr></sc-for></tbody>
