@@ -1,7 +1,7 @@
 {
   "name": "zside-wallet",
   "productName": "zSide Wallet",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "An easy wallet for zSide, the private sidechain of eCash",
   "main": "main.js",
   "private": true,
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
-    "pack": "electron-packager . \"zSide Wallet\" --out=dist --overwrite --icon=build/icon.icns --app-bundle-id=com.mergemined.zsidewallet --ignore=\"^/(dist|test|build)\" && codesign --force --deep --sign - \"dist/zSide Wallet-darwin-arm64/zSide Wallet.app\""
+    "pack": "electron-packager . \"zSide Wallet\" --out=dist --overwrite --extra-resource=build/thunder-orchard --extra-resource=build/thunder-orchard-LICENSE.txt --icon=build/icon.icns --app-bundle-id=com.mergemined.zsidewallet --ignore=\"^/(dist|test|build)\" && codesign --force --deep --sign - \"dist/zSide Wallet-darwin-arm64/zSide Wallet.app\""
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@noble/hashes": "1.8.0",
-    "@scure/base": "1.2.6"
+    "@scure/base": "1.2.6",
+    "@scure/bip39": "1.6.0"
   }
 }

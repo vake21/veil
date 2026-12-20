@@ -1,17 +1,20 @@
 // Test only, on a private practice chain (ZSIDE_NET=regtest): makes every kind of payment by clicking through the app.
 'use strict';
+// The screen can refuse a picture for a moment, which says nothing about the app
+const picture = async (c) => { for (let i = 0; i < 4; i++) try { return (await c.capturePage()).toPNG(); } catch { await new Promise((r) => setTimeout(r, 400)); } return Buffer.alloc(0); };
 const fs = require('node:fs'), path = require('node:path');
-module.exports = (win, app) => {
+module.exports = ({ win: host, app, views }) => {
   if (process.env.ZSIDE_NET !== 'regtest') throw new Error('Practice chain only');
-  const dir = process.env.ZSIDE_SHOT, to = JSON.parse(process.env.ZSIDE_TO), log = [], js = (c) => win.webContents.executeJavaScript(c), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  win.webContents.on('console-message', (e) => { if (e.level === 'error' || e.level === 'warning') log.push('CONSOLE ' + e.message); });
-  const shot = async (n) => { await wait(300); const h = await js('document.documentElement.scrollHeight'); win.setContentSize(1280, Math.min(2400, Math.max(900, h))); await wait(250); fs.writeFileSync(path.join(dir, n + '.png'), (await win.webContents.capturePage()).toPNG()); win.setContentSize(1280, 900); };
+  const dir = process.env.ZSIDE_SHOT, to = JSON.parse(process.env.ZSIDE_TO), log = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let page; const js = (c) => page.executeJavaScript(c), win = { setContentSize: (w, h) => host.setContentSize(w, h + 52) };
+  const begin = async (go) => { while (!views.size) await wait(100); page = [...views.values()][0].webContents; page.on('console-message', (e) => { if (e.level === 'error' || e.level === 'warning') log.push('CONSOLE ' + e.message); }); while (page.isLoading()) await wait(100); go(); };
+  const shot = async (n) => { await wait(300); const h = await js('document.documentElement.scrollHeight'); win.setContentSize(1280, Math.min(2400, Math.max(900, h))); await wait(250); fs.writeFileSync(path.join(dir, n + '.png'), await picture(page)); win.setContentSize(1280, 900); };
   const click = async (text) => { const r = await js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim().startsWith(${JSON.stringify(text)})); if (!b) return 'NO BUTTON ' + ${JSON.stringify(text)}; if (b.disabled) return 'DISABLED ' + ${JSON.stringify(text)}; b.click(); return ''; })()`); if (r) log.push(r); await wait(350); };
   const type = async (sel, v) => { await js(`(() => { const i = ${sel}; if (!i) throw new Error('no input'); i.focus(); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`); await wait(250); };
   const field = (label) => `[...document.querySelectorAll('label')].find((l) => l.textContent.trim().startsWith(${JSON.stringify(label)}))?.querySelector('input')`, amount = `document.querySelector('input[aria-label="Amount"]') || ${field('Amount')}`;
   const done = async (n) => { for (let i = 0; i < 100 && (await js('state.sending')); i++) await wait(100); await wait(500); log.push(n + ': ' + (await js(`state.reviewError || state.notice || 'nothing happened'`)) + ' | top row: ' + (await js(`state.view === 'txs' ? [...document.querySelectorAll('tbody tr')][0].innerText.replace(/\\s+/g, ' ') + ' [' + document.querySelector('tbody input').value + ']' : 'view ' + state.view`))); };
   const err = () => js(`[...document.querySelectorAll('[aria-live=polite]')].map((x) => x.textContent.trim()).filter(Boolean).pop() || ''`);
-  win.webContents.once('did-finish-load', async () => {
+  begin(async () => {
     try {
       for (let i = 0; i < 100 && !(await js('window.ready === true')); i++) await wait(200);
       await click('Send'); log.push('empty form error: "' + (await js('values().sendError')) + '"'); await shot('send-empty');

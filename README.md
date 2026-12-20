@@ -3,9 +3,12 @@
 An easy Mac wallet for zSide, the private sidechain of eCash. It shows a wallet, sends public and private payments, makes coins private or public, and withdraws to eCash.
 
 - `npm start` runs it, `npm test` runs the tests, `npm run pack` builds the Mac app in `dist/`.
-- It connects to the zSide node on `127.0.0.1:6098` and an enforcer on `127.0.0.1:50051`, both started by BitWindow.
+- Every wallet is a tab with its own page, folder and zSide node (`src/wallets.js`, `src/runner.js`). Its recovery phrase is shown once and never kept; the node stores the key without a password, in the wallet's own folder.
+- The BitWindow tab shows the wallet inside BitWindow instead, through the zSide node on `127.0.0.1:6098`.
+- eCash data comes from an enforcer: BitWindow's (`127.0.0.1:50051`), your own, or the public one at seed.ecash.eu.com.
+- `build/thunder-orchard` is the zSide node (version 0.19.3, MIT, LayerTwo Labs). It is not in git: copy it from BitWindow before running or packaging.
 - `src/node.js` lists every node command the app may use. `src/history.js` rebuilds the history and has no network access. `src/spend.js` prepares payments: amounts, addresses, coin choice and the exact transaction to sign. A payment is fixed on the review page and can be confirmed once.
 - `ZSIDE_SHOT=folder npx electron . --user-data-dir=folder/data` clicks through every page and saves pictures. They show the real wallet, so do not share them.
-- `test/pay.js` makes every kind of payment through the screens. It only runs on a private practice chain (`ZSIDE_NET=regtest`).
+- `test/create.js` creates, uses, reopens and restores wallets through the screens. `test/pay.js` makes every kind of payment through the screens. Both only run on a private practice chain (`ZSIDE_NET=regtest`).
 
 Includes Open Sans and Inconsolata (SIL Open Font License / Apache 2.0) and qrcode-generator by Kazuhiko Arase (MIT), plus noble-hashes and scure-base by Paul Miller (MIT).

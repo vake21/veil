@@ -1,12 +1,15 @@
 // Test only (ZSIDE_SHOT=folder): clicks through every page of the real app and saves pictures.
 'use strict';
+// The screen can refuse a picture for a moment, which says nothing about the app
+const picture = async (c) => { for (let i = 0; i < 4; i++) try { return (await c.capturePage()).toPNG(); } catch { await new Promise((r) => setTimeout(r, 400)); } return Buffer.alloc(0); };
 const fs = require('node:fs'), path = require('node:path');
-module.exports = (win, app) => {
-  const dir = process.env.ZSIDE_SHOT, log = [], js = (c) => win.webContents.executeJavaScript(c), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  win.webContents.on('console-message', (e) => { if (e.level === 'error' || e.level === 'warning') log.push(e.message); });
-  const shot = async (n) => { await wait(350); fs.writeFileSync(path.join(dir, n + '.png'), (await win.webContents.capturePage()).toPNG()); };
+module.exports = ({ win: host, app, views }) => {
+  const dir = process.env.ZSIDE_SHOT, log = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let page; const js = (c) => page.executeJavaScript(c), win = { setContentSize: (w, h) => host.setContentSize(w, h + 52) };
+  const begin = async (go) => { while (!views.size) await wait(100); page = [...views.values()][0].webContents; page.on('console-message', (e) => { if (e.level === 'error' || e.level === 'warning') log.push('CONSOLE ' + e.message); }); while (page.isLoading()) await wait(100); go(); };
+  const shot = async (n) => { await wait(350); fs.writeFileSync(path.join(dir, n + '.png'), await picture(page)); };
   const click = (text) => js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(text)}); if (!b) return 'no button ' + ${JSON.stringify(text)}; b.click(); return ''; })()`).then((r) => r && log.push(r));
-  win.webContents.once('did-finish-load', async () => {
+  begin(async () => {
     try {
       for (let i = 0; i < 100 && !(await js('window.ready === true')); i++) await wait(200);
       await shot('transactions');

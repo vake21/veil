@@ -1,0 +1,15 @@
+body{font-family:'Open Sans',system-ui,sans-serif;font-size:15px;line-height:1.5;color:#f2f2f2}
+#bar{height:52px;box-sizing:border-box;display:flex;align-items:flex-end;gap:4px;padding:8px 16px 0;background:#0a0a0a;overflow-x:auto;scrollbar-width:none}
+#bar button{flex:0 1 auto;max-width:240px;min-width:72px;height:44px;padding:0 20px;border:0;border-radius:10px 10px 0 0;background:#1d1d1d;color:#c4c4c4;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar button[aria-selected=true]{background:#121212;color:#e8a84a}
+#bar button.new{flex:none;background:transparent}#bar button.new[aria-selected=true]{background:#121212}
+#page{max-width:640px;margin:0 auto;padding:36px 28px 60px;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-size:26px;color:#e8a84a}h2{margin:12px 0 0;font-size:18px}p{margin:0;color:#c4c4c4}
+label.f{display:flex;flex-direction:column;gap:8px;font-weight:600}
+input[type=text],textarea{min-height:48px;padding:0 14px;border:1px solid #5a5a5a;border-radius:10px;background:#1d1d1d;color:#f2f2f2;box-sizing:border-box;width:100%;font:inherit}
+textarea{padding:12px 14px;min-height:96px;resize:vertical}textarea:focus-visible{outline:2px solid #e8a84a;outline-offset:2px}
+fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:10px}legend{font-weight:600;margin-bottom:8px}
+label.o{display:flex;gap:14px;background:#1d1d1d;border-radius:12px;padding:14px 18px;cursor:pointer}label.o input{accent-color:#e8a84a;width:20px;height:20px;margin:2px 0 0;flex:none}label.o span span{color:#c4c4c4;display:block}
+.row{display:flex;flex-wrap:wrap;gap:10px}.b{min-height:48px;padding:0 24px;border:0;border-radius:10px;background:#2f2f2f;color:#f2f2f2;font-weight:600;cursor:pointer}.b.go{background:#e8a84a;color:#111;font-weight:700}
+.err{color:#ff9a92;min-height:1.5em}.warn{background:#3a2c10;color:#ffdf9e;border-radius:10px;padding:14px 16px}
+ol{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;grid-auto-flow:row}ol li{background:#1d1d1d;border-radius:10px;padding:12px 16px;font-size:17px;font-weight:600}ol li span{color:#b5b5b5;font-weight:400;display:inline-block;width:30px}

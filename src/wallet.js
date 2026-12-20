@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { build, txidsOf, opKey, opTxid, opType, inputOp } = require('./history');
-const { plan, buildPublic, txidOf } = require('./spend');
+const { plan, buildPublic, txidOf, rewardId } = require('./spend');
 
 const DEPOSIT_WAIT = 50, REWARD_WAIT = 50, PRIVATE_WAIT = 3; // blocks before a coin can be spent, as the zSide node counts them
 
@@ -14,14 +14,14 @@ class Store {
 }
 
 class Wallet {
-  constructor(node, store, network = 'mainnet') { this.node = node; this.store = store; this.network = network; this.last = null; this.plans = new Map(); this.sending = false; this.blocks = new Map(); this.chain = []; this.txCache = new Map(); this.lastDiff = null; }
+  constructor(node, store, network = 'mainnet') { this.node = node; this.store = store; this.network = network; this.last = null; this.plans = new Map(); this.sending = false; this.heights = new Map(); this.catchingUp = false; this.blocks = new Map(); this.chain = []; this.txCache = new Map(); this.lastDiff = null; }
 
   // Follows the chain back from its tip until it meets blocks already known. Handles reorganised blocks too.
   async syncBlocks() {
     const tip = await this.node.rpc('get_best_sidechain_block_hash');
     if (!tip || this.chain.at(-1) === tip) return;
     const fresh = []; let h = tip;
-    while (h && !this.blocks.has(h)) { const b = await this.node.rpc('get_block', h); this.blocks.set(h, { coinbase: (b.body.coinbase?.outputs || []).map((o) => JSON.stringify(o)) }); fresh.push(h); h = b.header.prev_side_hash; }
+    while (h && !this.blocks.has(h)) { const b = await this.node.rpc('get_block', h); this.blocks.set(h, { reward: rewardId(b.header) }); fresh.push(h); h = b.header.prev_side_hash; }
     this.chain = [...this.chain.slice(0, h ? this.chain.indexOf(h) + 1 : 0), ...fresh.reverse()];
     for (const k of this.blocks.keys()) if (!this.chain.includes(k)) this.blocks.delete(k);
     this.heights = new Map(this.chain.map((x, i) => [x, i]));
@@ -82,14 +82,14 @@ class Wallet {
     }
     const all = [...utxos, ...stxos], depositIds = all.filter((u) => opType(u.outpoint) === 'Deposit').map((u) => opTxid(u.outpoint));
     const deposits = depositIds.length ? await this.deposits(depositIds) : {}, coinbases = {};
-    for (const u of all) if (opType(u.outpoint) === 'Coinbase') { const out = JSON.stringify(u.output.output || u.output), h = this.chain.find((x) => this.blocks.get(x).coinbase.includes(out)); if (h) coinbases[opTxid(u.outpoint)] = { height: this.heights.get(h), time: await this.timeOf(h) }; }
+    for (const u of all) if (opType(u.outpoint) === 'Coinbase') { const h = this.chain.find((x) => this.blocks.get(x).reward === opTxid(u.outpoint)); if (h) coinbases[opTxid(u.outpoint)] = { height: this.heights.get(h), time: await this.timeOf(h) }; }
 
     const events = this.store.get('privateEvents', []), input = { publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos, unconfirmedStxos, notes, txs, deposits, coinbases, parents, sent };
     let view = build({ ...input, privateEvents: events });
     // A change in the private balance that no public data explains is kept as its own row, once two checks agree on it
     const diff = balance.total_shielded_sats - view.privateBook, tip = this.chain.at(-1), settled = !unconfirmedUtxos.length && !unconfirmedStxos.length && !sent.some((s) => s.height === null);
-    if (diff && settled && this.lastDiff === diff + tip) { const now = this.store.get('seen', false) || diff < 0; events.push({ id: events.length + 1, delta: diff, height: now ? this.chain.length - 1 : null, time: now ? Math.floor(Date.now() / 1000) : 0 }); view = build({ ...input, privateEvents: events }); this.lastDiff = null; } else this.lastDiff = diff ? diff + tip : null;
-    if (!diff) this.store.data.seen = true;
+    if (diff && settled && !this.catchingUp && this.lastDiff === diff + tip) { const now = this.store.get('seen', false) || diff < 0; events.push({ id: events.length + 1, delta: diff, height: now ? this.chain.length - 1 : null, time: now ? Math.floor(Date.now() / 1000) : 0 }); view = build({ ...input, privateEvents: events }); this.lastDiff = null; } else this.lastDiff = diff ? diff + tip : null;
+    if (!diff && !this.catchingUp) this.store.data.seen = true;
     this.store.save();
 
     // Private coins on their way: newly made private, or change from a private payment that is not in a block yet
@@ -176,14 +176,14 @@ class Wallet {
   }
 
   // Coins can sit on addresses this wallet has not generated yet, for example after it was restored.
-  // Adds 20 public addresses at a time and looks at the chain, until a batch has never been used.
-  async lookForCoins(limit = 10) {
-    const { rpc } = this.node; let found = 0, added = 0;
+  // Adds 20 public addresses at a time and looks at the chain, until enough batches in a row have never been used.
+  async lookForCoins(limit = 10, empty = 1) {
+    const { rpc } = this.node; let found = 0, added = 0, quiet = 0;
     for (let round = 0; round < limit; round++) {
       const batch = []; for (let i = 0; i < 20; i++) batch.push(await rpc('get_new_transparent_address'));
       added += 20;
       const [u, s] = await Promise.all([rpc('get_utxos', batch), rpc('get_stxos', batch)]);
-      found += u.length; if (!u.length && !s.length) break;
+      found += u.length; quiet = u.length || s.length ? 0 : quiet + 1; if (quiet >= empty) break;
     }
     return { found, added };
   }
