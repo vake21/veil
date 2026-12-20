@@ -4,6 +4,7 @@ const ALLOWED = new Set([
   'balance', 'getblockcount', 'get_best_sidechain_block_hash', 'get_block', 'get_bmm_inclusions', 'get_transaction',
   'get_utxos', 'get_stxos', 'get_wallet_utxos', 'get_wallet_utxos_unconfirmed', 'get_wallet_stxos_unconfirmed',
   'get_wallet_orchard_notes', 'get_transparent_wallet_addresses', 'get_shielded_wallet_addresses', 'format_deposit_address',
+  'get_block_template', // lists the payments waiting for the next block. Mines and sends nothing.
   // These add an address to the wallet. They cannot spend.
   'get_new_transparent_address', 'get_new_shielded_address',
 ]);

@@ -35,3 +35,8 @@ test('reading the wallet can never spend, and dangerous node commands are out of
   for (const m of SPEND) await assert.rejects(n.rpc(m), /not allowed/);
   for (const m of ['set_seed_from_mnemonic', 'stop', 'mine', 'create_withdrawal', 'create_transparent_transfer']) { await assert.rejects(n.rpc(m), /not allowed/); await assert.rejects(n.spend(m), /not allowed/); }
 });
+test('a payment on its way from private coins is listed as received', () => {
+  const tx = { inputs: [], outputs: [{ address: 'me', content: { Value: 500 } }], orchard_bundle: { balance: 600 } }, outpoint = { Regular: { txid: 'pending-1', vout: 0 } };
+  const v = require('../src/history').build({ publicAddrs: ['me'], privateAddrs: [], utxos: [], stxos: [], unconfirmedUtxos: [{ outpoint, output: tx.outputs[0] }], unconfirmedStxos: [], notes: [], txs: { 'pending-1': { tx, height: null, time: null } } });
+  require('node:assert').deepEqual([v.txs.length, v.txs[0].title, v.txs[0].value, v.txs[0].wait, v.coins[0].wait], [1, 'Received', 500, true, true]);
+});

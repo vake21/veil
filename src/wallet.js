@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { build, txidsOf, opKey, opTxid, opType, inputOp } = require('./history');
-const { plan, buildPublic, txidOf, rewardId } = require('./spend');
+const { plan, buildPublic, txidOf, rewardId, idOfText } = require('./spend');
 
 const DEPOSIT_WAIT = 50, REWARD_WAIT = 50, PRIVATE_WAIT = 3; // blocks before a coin can be spent, as the zSide node counts them
 
@@ -72,10 +72,12 @@ class Wallet {
       s.tx.outputs.forEach((output, vout) => { if (!output.content.Withdrawal && publicAddrs.includes(output.address)) unconfirmedUtxos.push({ outpoint: { Regular: { txid: s.txid, vout } }, output }); });
     }
 
-    const txs = {}, parents = {};
+    // The node does not report payments that others are sending to this wallet until they are in a block, so look for them here
+    const txs = {}, parents = {}, known = new Set([...utxos, ...stxos, ...unconfirmedUtxos].map((u) => opKey(u.outpoint))), mine = new Set(publicAddrs), coming = {};
+    for (const { id, tx } of this.waitingPayments()) tx.outputs.forEach((output, vout) => { const outpoint = { Regular: { txid: id, vout } }; if (mine.has(output.address) && !output.content.Withdrawal && !known.has(opKey(outpoint))) { unconfirmedUtxos.push({ outpoint, output }); coming[id] = tx; } });
     const own = new Set([...utxos, ...stxos].map((u) => opKey(u.outpoint)));
     for (const id of txidsOf({ utxos, stxos, unconfirmedUtxos, unconfirmedStxos })) {
-      const t = (await this.fetchTx(id)) || (waiting.some((s) => s.txid === id) ? { tx: sent.find((s) => s.txid === id).tx, block: null } : null); if (!t) continue;
+      const t = (coming[id] ? { tx: coming[id], block: null } : await this.fetchTx(id)) || (waiting.some((s) => s.txid === id) ? { tx: sent.find((s) => s.txid === id).tx, block: null } : null); if (!t) continue;
       const height = t.block ? this.heights.get(t.block) ?? null : null;
       txs[id] = { tx: t.tx, height, time: height === null ? null : await this.timeOf(t.block) };
       for (const i of t.tx.inputs) { const op = inputOp(i); if (opType(op) === 'Regular' && !own.has(opKey(op))) { const p = await this.fetchTx(op.Regular.txid); if (p) parents[opKey(op)] = p.tx.outputs[op.Regular.vout]; } }
@@ -139,6 +141,19 @@ class Wallet {
       out.push({ ...s, height, time: height === null ? null : (await this.timeOf(t.block)) ?? s.time });
     }
     return out;
+  }
+
+  // Payments waiting for the next block. Listing them takes the node about a second, so it is done in the background now and then.
+  waitingPayments() {
+    const tip = this.chain.at(-1), p = this.pool;
+    if (!this.catchingUp && !this.listing && (!p || p.tip !== tip || Date.now() - p.at > 15000)) {
+      this.listing = true;
+      this.node.rpc('get_block_template').then((r) => {
+        // The ID of a payment with a private part is only known here once it is in a block
+        const list = r.block.body.transactions.map((tx) => ({ tx, id: tx.orchard_bundle ? 'pending-' + idOfText(JSON.stringify(tx)) : txidOf(tx, this.network) })); this.pool = { tip, at: Date.now(), list };
+      }).catch(() => { this.pool = { tip, at: Date.now(), list: [] }; }).finally(() => { this.listing = false; });
+    }
+    return p && p.tip === tip ? p.list : [];
   }
 
   hideLost() { for (const s of this.store.get('sent', [])) if (s.lost || s.gone) s.hide = true; this.store.save(); }

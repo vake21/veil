@@ -126,4 +126,6 @@ function plan(kind, a, data, network = 'mainnet') {
 // The ID of the mining reward in a block
 const rewardId = (h) => Buffer.from(blake3(Buffer.concat([hex(h.merkle_root), flip(h.prev_main_hash), ...(h.prev_side_hash ? [Buffer.from([1]), hex(h.prev_side_hash)] : [Buffer.from([0])])]))).toString('hex');
 
-module.exports = { rewardId, plan, choose, smallestFirst, buildPublic, coinHash, txidOf, toSats, publicAddress, privateAddress, mainScript, FEE, MAIN_FEE };
+const idOfText = (t) => Buffer.from(blake3(Buffer.from(t))).toString('hex').slice(0, 40);
+
+module.exports = { idOfText, rewardId, plan, choose, smallestFirst, buildPublic, coinHash, txidOf, toSats, publicAddress, privateAddress, mainScript, FEE, MAIN_FEE };
