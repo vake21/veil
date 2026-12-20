@@ -13,7 +13,7 @@ module.exports = ({ win, app, views, wallets }) => {
   const menu = async (label) => { require('electron').Menu.getApplicationMenu().items.find((m) => m.label === 'File').submenu.items.find((m) => m.label.startsWith(label)).click(); await wait(700); };
   const fill = (values) => shell(`[...document.querySelectorAll('#page input[type=password]')].forEach((i, n) => { i.value = ${JSON.stringify(values)}[n]; i.dispatchEvent(new Event('input', { bubbles: true })); })`);
   const err = () => shell(`document.querySelector('.err')?.textContent`), tabText = () => shell(`[...document.querySelectorAll('#bar [role=tab]')].map((b) => b.textContent).join(' | ')`), title = () => shell(`document.querySelector('h1')?.textContent`);
-  const home = app.getPath('userData'), files = () => fs.readdirSync(path.join(home, 'zSide Wallets')).join(', '), unpacked = () => (fs.existsSync(path.join(home, 'open')) ? fs.readdirSync(path.join(home, 'open')).length : 0);
+  const home = app.getPath('userData'), files = () => fs.readdirSync(path.join(home, 'Veil Wallets')).join(', '), unpacked = () => (fs.existsSync(path.join(home, 'open')) ? fs.readdirSync(path.join(home, 'open')).length : 0);
   const PW = 'practice password', idOf = (n) => wallets.list.find((w) => w.name === n).id;
   const until = async (f, n = 400) => { for (let i = 0; i < n; i++) { if (await f()) return true; await wait(50); } log.push('TIMED OUT ' + f); return false; };
   // Clicks a tab and measures the time until that wallet is live

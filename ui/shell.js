@@ -25,7 +25,7 @@ async function drawPage() {
   const pair = (what) => [secret(what, (v) => { form.password = v; }), secret('Repeat the password', (v) => { form.again = v; })];
   if (kind !== 'new' && kind !== 'restore') form = blank();
   if (kind === 'open') page.replaceChildren();
-  else if (kind === 'home') show('zSide Wallet', 'No wallet is open.', [], button('New wallet', true, () => shell.page('new')), button('Open wallet\u2026', false, () => shell.open()), button('Restore wallet', false, () => shell.page('restore')));
+  else if (kind === 'home') show('Veil', 'No wallet is open.', [], button('New wallet', true, () => shell.page('new')), button('Open wallet\u2026', false, () => shell.open()), button('Restore wallet', false, () => shell.page('restore')));
   else if (kind === 'locked') show('Open \u201c' + t.name + '\u201d', '', [secret('Password', (v) => { form.password = v; })], run('Open', () => shell.unlock(t.id, form.password)), closeTab());
   else if (kind === 'missing') show('\u201c' + t.name + '\u201d was not found', ['The wallet file is not where it was: ' + t.file, 'If you moved it, open it from its new place. If it is gone, restore the wallet from its recovery phrase.'], [], button('Open wallet\u2026', true, () => shell.open()), button('Restore wallet', false, () => shell.page('restore')), closeTab());
   else if (kind === 'protect') show('Choose a password for \u201c' + t.name + '\u201d', ['Wallets are now kept as files, encrypted with a password. This puts \u201c' + t.name + '\u201d in ' + tabs.folder + '.', 'You need the password each time you open the wallet. If you forget it, only your 12 words can bring the wallet back.'], pair('Password'), run('Save wallet', () => shell.protect(t.id, form.password, form.again)));

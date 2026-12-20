@@ -8,7 +8,7 @@ test('a wallet file opens only with its password, and notices any damage', async
     const r = await vault.open(file, 'correct horse'); for (const n of Object.keys(files)) assert.ok(r.files[n].equals(files[n])); await assert.rejects(vault.open(file, 'correct horsf'), /not right/);
     vault.save(file, 'id-1', r.key, files); assert.notDeepEqual(fs.readFileSync(file), raw); // never the same encryption twice
     for (const at of [raw.length - 3, raw.indexOf(10) + 5, raw.indexOf('id-1') + 3]) { const bad = Buffer.from(raw); bad[at] ^= 1; fs.writeFileSync(file, bad); await assert.rejects(vault.open(file, 'correct horse')); }
-    fs.writeFileSync(file, 'hello\n'); assert.throws(() => vault.idOf(file), /not a zSide/);
+    fs.writeFileSync(file, 'hello\n'); assert.throws(() => vault.idOf(file), /not a Veil wallet/);
     // a file from version 0.4.1, made with scrypt, still opens
     const salt = '01'.repeat(16), old = { kdf: { N: 2 ** 17, r: 8, p: 1, salt }, secret: require('node:crypto').scryptSync('correct horse', Buffer.from(salt, 'hex'), 32, { N: 2 ** 17, r: 8, p: 1, maxmem: 2 ** 28 }) };
     vault.save(file, 'id-1', old, files); const o = await vault.open(file, 'correct horse'); assert.ok(vault.outdated(o.key) && !vault.outdated(key) && o.files['first-start'].equals(files['first-start'])); await assert.rejects(vault.open(file, 'wrong'), /not right/);

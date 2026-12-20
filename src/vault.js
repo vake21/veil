@@ -20,8 +20,8 @@ function unpack(buf) { const b = zlib.gunzipSync(buf), n = b.readUInt32BE(0); le
 
 function read(file) {
   const raw = fs.readFileSync(file), end = raw.subarray(0, 2000).indexOf(10); let head; try { head = JSON.parse(raw.subarray(0, end)); } catch { /* not ours */ }
-  if (head?.app !== 'zSide Wallet' || !/^[\w-]{1,64}$/.test(head.id)) throw new Error('That is not a zSide Wallet file.');
-  if (![1, 2].includes(head.version) || !known(head.kdf)) throw new Error('This wallet file was made by a newer version of zSide Wallet.');
+  if (!['Veil', 'zSide Wallet'].includes(head?.app) || !/^[\w-]{1,64}$/.test(head.id)) throw new Error('That is not a Veil wallet file.');
+  if (![1, 2].includes(head.version) || !known(head.kdf)) throw new Error('This wallet file was made by a newer version of Veil.');
   return { head, line: raw.subarray(0, end + 1), body: raw.subarray(end + 1) };
 }
 function decrypt({ head, line, body }, secret) { const d = createDecipheriv('aes-256-gcm', secret, Buffer.from(head.iv, 'hex')); d.setAAD(line); d.setAuthTag(body.subarray(-16)); return unpack(Buffer.concat([d.update(body.subarray(0, -16)), d.final()])); }
@@ -35,7 +35,7 @@ const load = (file, key) => decrypt(read(file), key.secret);
 
 // Written next to the old file, read back and compared, and only then put in its place
 function save(file, id, key, files) {
-  const iv = randomBytes(12), line = Buffer.from(JSON.stringify({ app: 'zSide Wallet', version: key.kdf.name ? 2 : 1, id, kdf: key.kdf, iv: iv.toString('hex') }) + '\n'), c = createCipheriv('aes-256-gcm', key.secret, iv); c.setAAD(line);
+  const iv = randomBytes(12), line = Buffer.from(JSON.stringify({ app: 'Veil', version: key.kdf.name ? 2 : 1, id, kdf: key.kdf, iv: iv.toString('hex') }) + '\n'), c = createCipheriv('aes-256-gcm', key.secret, iv); c.setAAD(line);
   const out = Buffer.concat([line, c.update(pack(files)), c.final(), c.getAuthTag()]), tmp = file + '.saving'; fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const fd = fs.openSync(tmp, 'w', 0o600); try { fs.writeFileSync(fd, out); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   const back = decrypt(read(tmp), key.secret); for (const n of Object.keys(files)) if (!back[n]?.equals(files[n])) throw new Error('The wallet file could not be saved correctly.');
