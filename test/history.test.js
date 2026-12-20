@@ -1,5 +1,5 @@
 'use strict';
-const test = require('node:test'), assert = require('node:assert'), { build, txidsOf } = require('../src/history'), { ALLOWED, connect } = require('../src/node');
+const test = require('node:test'), assert = require('node:assert'), { build, txidsOf } = require('../src/history'), { ALLOWED, SPEND, connect } = require('../src/node');
 const out = (address, v) => ({ address, content: { Value: v } }), reg = (txid, vout) => ({ Regular: { txid, vout } }), tx = (inputs, outputs, balance) => ({ inputs: inputs.map((i) => [i, {}]), outputs, orchard_bundle: balance === undefined ? null : { balance } });
 // deposit 1000 -> make 600 private (fee 10, change 390) -> make 200 public (fee 10) -> pay 100 (fee 10, change 280) -> receive 50 -> withdraw 40 (fees 10 + 5, change 225)
 const D = { Deposit: 'dd:0' }, spent = (op, o, txid) => ({ outpoint: op, output: { output: o, inpoint: { Regular: { txid, vin: 0 } } } });
@@ -29,4 +29,9 @@ test('an unconfirmed payment is listed last and its coin is no longer available'
   const v = build(b); assert.equal(v.txs.at(-1).id, 'u'); assert.equal(v.txs.at(-1).wait, true); assert.equal(sum(v.coins), v.txs.at(-1).bal); assert.ok(txidsOf(b).includes('u'));
 });
 test('20 unused addresses are offered in each receive list', () => { const b = base(); b.publicAddrs.push(...Array.from({ length: 50 }, (_, i) => 'new' + i)); const v = build(b); assert.equal(v.addrs.filter((a) => a.type === 'Public' && !a.count).length, 20); assert.deepEqual(v.addrs.filter((a) => a.change).map((a) => a.addr), ['b', 'd', 'f']); });
-test('this version has no way to spend', async () => { for (const m of ALLOWED) assert.match(m, /^(get|balance$|format_)/); for (const m of ['create_withdrawal', 'create_shield', 'create_unshield', 'create_transparent_transfer', 'create_shielded_transfer', 'sign_transaction', 'set_seed_from_mnemonic', 'stop']) await assert.rejects(connect({ zside: 'http://127.0.0.1:1' }).rpc(m), /not allowed/); });
+test('reading the wallet can never spend, and dangerous node commands are out of reach', async () => {
+  const n = connect({ zside: 'http://127.0.0.1:1' });
+  for (const m of ALLOWED) { assert.match(m, /^(get|balance$|format_)/); assert.ok(!SPEND.has(m)); }
+  for (const m of SPEND) await assert.rejects(n.rpc(m), /not allowed/);
+  for (const m of ['set_seed_from_mnemonic', 'stop', 'mine', 'create_withdrawal', 'create_transparent_transfer']) { await assert.rejects(n.rpc(m), /not allowed/); await assert.rejects(n.spend(m), /not allowed/); }
+});

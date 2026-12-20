@@ -4,6 +4,8 @@ const fs = require('node:fs'), path = require('node:path');
 const { connect } = require('./src/node'), { Wallet, Store } = require('./src/wallet');
 
 const DEFAULTS = { mode: 'bitwindow', zside: 'http://127.0.0.1:6098', enforcer: 'http://127.0.0.1:50051' };
+// 'regtest' is a private practice chain with fake coins, for testing only
+const NETWORK = !app.isPackaged && process.env.ZSIDE_NET === 'regtest' ? 'regtest' : 'mainnet';
 let win, store, node, wallet;
 const config = () => ({ ...DEFAULTS, ...store.get('connection', {}) });
 const local = (u) => ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
@@ -15,7 +17,7 @@ function checkAddresses({ zside, enforcer }) {
   if (z.protocol !== 'http:' || !local(z)) throw new Error('The zSide node holds your keys, so it has to run on this computer.');
   if (!(e.protocol === 'https:' || (e.protocol === 'http:' && local(e)))) throw new Error('An enforcer on another computer needs an https address.');
 }
-function reconnect() { const c = config(); const { zside, enforcer } = c.mode === 'bitwindow' ? DEFAULTS : c; node = connect({ zside, enforcer }); wallet = new Wallet(node, store); }
+function reconnect() { const c = config(); const { zside, enforcer } = c.mode === 'bitwindow' ? DEFAULTS : c; node = connect({ zside, enforcer }); wallet = new Wallet(node, store, NETWORK); }
 
 const say = (e) => { const m = String(e?.cause?.code || e?.message || e); return /ECONNREFUSED|fetch failed|ECONNRESET/.test(m) ? 'not running' : m; };
 async function status(n = node) {
@@ -32,11 +34,15 @@ const handlers = {
   setLabel: (key, text) => { if (typeof key !== 'string' || typeof text !== 'string') return; const l = store.get('labels', {}); if (text.trim()) l[key] = text.slice(0, 500); else delete l[key]; store.save(); },
   newAddress: (priv) => node.rpc(priv ? 'get_new_shielded_address' : 'get_new_transparent_address'),
   depositAddress: (addr) => node.rpc('format_deposit_address', addr),
+  preview: (kind, args) => wallet.preview(kind, args),
+  prepare: async (kind, args) => { try { return await wallet.prepare(kind, args, () => handlers.snapshot()); } catch (e) { return { error: say(e) === 'not running' ? 'Your zSide node is not running.' : say(e) }; } },
+  confirm: (id) => wallet.confirm(id),
+  hideLost: () => wallet.hideLost(),
   lookForCoins: () => wallet.lookForCoins(),
   copy: (text) => clipboard.writeText(String(text)),
   connection: () => config(),
   testConnection: async (c) => { try { checkAddresses(c); } catch (e) { return { error: e.message }; } return status(connect(c)); },
-  setConnection: (c) => { const next = { mode: c.mode === 'own' ? 'own' : 'bitwindow', zside: String(c.zside), enforcer: String(c.enforcer) }; if (next.mode === 'own') { try { checkAddresses(next); } catch (e) { return { error: e.message }; } } store.data.connection = next; store.save(); reconnect(); return {}; },
+  setConnection: (c) => { if (wallet.sending) return { error: 'Wait until your payment has been sent.' }; const next = { mode: c.mode === 'own' ? 'own' : 'bitwindow', zside: String(c.zside), enforcer: String(c.enforcer) }; if (next.mode === 'own') { try { checkAddresses(next); } catch (e) { return { error: e.message }; } } store.data.connection = next; store.save(); reconnect(); return {}; },
   exportLabels: async () => { const r = await dialog.showSaveDialog(win, { defaultPath: 'zSide wallet labels.json' }); if (r.canceled) return ''; fs.writeFileSync(r.filePath, JSON.stringify(store.get('labels', {}), null, 2)); return 'Labels saved.'; },
   importLabels: async () => {
     const r = await dialog.showOpenDialog(win, { filters: [{ name: 'Labels', extensions: ['json'] }], properties: ['openFile'] }); if (r.canceled) return '';
@@ -55,6 +61,8 @@ app.whenReady().then(() => {
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.session.setPermissionRequestHandler((_w, _p, cb) => cb(false));
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
-  if (process.env.ZSIDE_SHOT && !app.isPackaged) require('./test/drive')(win, app);
+  if (process.env.ZSIDE_SHOT && !app.isPackaged) require(NETWORK === 'regtest' ? './test/pay' : './test/drive')(win, app);
 });
+// Closing while a payment is being handed to the node waits for it to finish
+app.on('before-quit', (e) => { if (wallet?.sending) { e.preventDefault(); const t = setInterval(() => { if (!wallet.sending) { clearInterval(t); app.quit(); } }, 200); } });
 app.on('window-all-closed', () => app.quit());

@@ -25,9 +25,10 @@ function txidsOf({ utxos, stxos, unconfirmedUtxos = [], unconfirmedStxos = [] })
  * deposits:  eCash txid -> { time, height }
  * coinbases: coinbase txid -> { time, height }
  * privateEvents: changes in the private balance that this app noticed but no public data explains
+ * sent:      payments made with this app: { txid, kind, to, amount, fee, height, time }
  */
-function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [], unconfirmedStxos = [], notes, txs, deposits = {}, coinbases = {}, privateEvents = [], parents = {} }) {
-  const own = new Set(publicAddrs), outs = new Map();
+function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [], unconfirmedStxos = [], notes, txs, deposits = {}, coinbases = {}, privateEvents = [], parents = {}, sent = [] }) {
+  const own = new Set(publicAddrs), outs = new Map(), made = new Map(sent.map((s) => [s.txid, s]));
   const add = (op, out, extra) => { const k = opKey(op); if (!outs.has(k)) outs.set(k, { key: k, op, out, ...extra }); else Object.assign(outs.get(k), extra); };
   utxos.forEach((u) => add(u.outpoint, u.output, {}));
   stxos.forEach((s) => add(s.outpoint || s.output.outpoint, s.output.output.output || s.output.output, { spent: true }));
@@ -53,7 +54,7 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
     const known = ins.every((i) => i.out);
     const totalOut = tx.outputs.reduce((a, o) => a + valueOf(o), 0);
     const fee = known ? ins.reduce((a, i) => a + valueOf(i.out), 0) + balance - totalOut : null;
-    const sentPublic = myIn > 0, toPrivate = sentPublic && balance < 0, fromPrivate = !sentPublic && balance > 0 && book >= balance;
+    const sentPublic = myIn > 0, toPrivate = sentPublic && balance < 0, fromPrivate = !sentPublic && balance > 0 && (made.get(id)?.kind === 'unshield' || book >= balance);
     const isMine = (o) => own.has(o.address) && !withdrawal(o);
     const back = tx.outputs.filter(isMine).reduce((a, o) => a + valueOf(o), 0);
     const wd = tx.outputs.find(withdrawal);
@@ -72,6 +73,11 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
       ins: [...(balance > 0 ? [side(fromPrivate ? 'Your private coins' : 'Sender is hidden', Priv, 'Private coins are not listed', balance, fromPrivate)] : []), ...ins.map((i) => (i.mine ? side('You (public)', Pub, i.out.address, valueOf(i.out), true) : side('Sender (public)', Pub, i.out ? i.out.address : 'Unknown', i.out ? valueOf(i.out) : null)))],
       outs: [...(balance < 0 ? [side(toPrivate ? 'You (private)' : 'Private recipient', Priv, toPrivate ? 'One of your private addresses' : 'Hidden', -balance, toPrivate)] : []), ...tx.outputs.map((o, n) => { const w = withdrawal(o); return w ? side('eCash address', 'eCash', w.main_address, valueOf(o)) : side(isMine(o) ? (change.has(n) ? 'Your change (public)' : 'You (public)') : 'Recipient (public)', Pub, o.address, valueOf(o), isMine(o)); })] });
   }
+  // A private payment made here: only this app knows where it went
+  for (const s of sent) if (s.kind === 'private') {
+    const self = privateAddrs.includes(s.to), out = s.fee + (self ? 0 : s.amount); book -= out;
+    rows.push({ id: s.txid, time: s.time, height: s.height, block: s.height, type: Priv, title: self ? 'Moved to yourself' : 'Sent', amount: s.amount, value: -out, fee: s.fee, feeNote: 'Paid by you', ins: [side('Your private coins', Priv, 'Chosen at random', null, false)], outs: [side(self ? 'You (private)' : 'Recipient (private)', Priv, s.to, s.amount, false)], wait: s.height === null, note: 'You can see these details because you made this payment here. Everyone else sees only that a private transaction happened, and its fee. Any change came back to you as a private coin.' });
+  }
   for (const e of privateEvents) {
     book += e.delta;
     rows.push({ id: 'private-' + e.id, time: e.time, height: e.height, block: e.height, type: Priv, title: e.delta > 0 ? 'Private coins arrived' : 'Private coins left', amount: Math.abs(e.delta), value: e.delta, fee: null, ins: [], outs: [], note: 'The wallet noticed this change in your private balance. The zSide node does not say which transaction caused it.' });
@@ -79,10 +85,10 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
 
   const last = Number.MAX_SAFE_INTEGER;
   rows.sort((a, b) => (a.height === null && a.time === null ? last : a.time ?? 0) - (b.height === null && b.time === null ? last : b.time ?? 0) || (a.value < 0) - (b.value < 0));
-  let run = 0; rows.forEach((r, i) => { r.i = i; r.bal = run += r.value; r.wait = r.time === null && r.height === null && !!txs[r.id]; });
+  let run = 0; rows.forEach((r, i) => { r.i = i; r.bal = run += r.value; r.wait ||= r.time === null && r.height === null && !!txs[r.id]; });
   const at = new Map(rows.map((r) => [r.id, r]));
 
-  const coins = [...outs.values()].filter((o) => !o.spent && !withdrawal(o.out)).map((o) => { const t = at.get(opTxid(o.op)); return { key: o.key, type: Pub, value: valueOf(o.out), addr: o.out.address, output: opTxid(o.op) + ':' + opVout(o.op), tx: t?.i ?? null, time: t?.time ?? null, wait: !!o.wait, change: !!t?.change?.has(opVout(o.op)) }; });
+  const coins = [...outs.values()].filter((o) => !o.spent && !withdrawal(o.out)).map((o) => { const t = at.get(opTxid(o.op)); return { key: o.key, op: o.op, type: Pub, value: valueOf(o.out), addr: o.out.address, output: opTxid(o.op) + ':' + opVout(o.op), tx: t?.i ?? null, time: t?.time ?? null, wait: !!o.wait, change: !!t?.change?.has(opVout(o.op)) }; });
   const shields = rows.filter((r) => r.type === 'Public → Private');
   notes.forEach((n) => { const same = shields.filter((r) => r.amount === n.value_sats), t = same.length === 1 ? same[0] : null; coins.push({ key: 'Note:' + n.nullifier, type: Priv, value: n.value_sats, addr: n.recipient, output: t ? t.id + ':private' : null, tx: t?.i ?? null, time: t?.time ?? null, wait: false, change: false }); });
 

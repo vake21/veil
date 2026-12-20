@@ -9,6 +9,8 @@
 </header>
 
 <main style="max-width: 1440px; margin: 0 auto; padding: 28px 28px 48px; box-sizing: border-box">
+<sc-if value="{{notice}}"><div role="status" style="background: #12332d; color: #a6ebde; border-radius: 10px; padding: 14px 16px; margin-bottom: 20px">{{notice}}</div></sc-if>
+<sc-if value="{{lostText}}"><div role="alert" style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 14px 16px; margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><span style="flex: 1 1 300px">{{lostText}}</span><button onClick="{{hideLost}}" style="min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">OK</button></div></sc-if>
 <sc-if value="{{problem}}"><div role="alert" style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 14px 16px; margin-bottom: 20px">{{problem}}</div></sc-if>
 
 <sc-if value="{{isTxs}}">
@@ -76,8 +78,8 @@
 <th scope="col" aria-sort="{{us.value.aria}}" style="width: 15%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.value.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-end">Value<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.value.arrow}}</span></button></th>
 </tr></thead>
 <tbody>
-<sc-for list="{{coins}}" as="c"><tr style="cursor: default">
-<td style="padding: 4px 14px; height: 40px; "><span style="white-space: nowrap; font-variant-numeric: tabular-nums">{{c.dateText}}</span></td>
+<sc-for list="{{coins}}" as="c"><tr onClick="{{c.pick}}" style="background: {{c.bg}}; color: {{c.fg}}; cursor: {{c.cur}}">
+<td style="padding: 4px 14px; height: 40px; "><button aria-pressed="{{c.on}}" disabled="{{c.fixed}}" style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: {{c.cur}}; white-space: nowrap; font-variant-numeric: tabular-nums">{{c.dateText}}</button><sc-if value="{{c.why}}"><div style="font-size: 12px; color: #c4c4c4; padding-bottom: 6px">{{c.why}}</div></sc-if></td>
 <td style="padding: 4px 14px; height: 40px; color: {{c.typeColor}}; font-weight: 600">{{c.type}}</td>
 <td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap">{{c.output}}</td>
 <td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap">{{c.addr}}</td>
@@ -86,6 +88,13 @@
 </tr></sc-for>
 </tbody>
 </table>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px">
+<span style="flex: 1 1 260px; color: #c4c4c4">Click public coins to pick them. Private coins are chosen at random when you spend them.</span>
+<button onClick="{{selectAll}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Select All Public</button>
+<button onClick="{{clearSel}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Clear</button>
+<button onClick="{{wdSel}}" disabled="{{noWd}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: {{wdFg}}; font-weight: 600; cursor: pointer">Withdraw Selected</button>
+<button onClick="{{sendSel}}" disabled="{{noSend}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: {{selFg}}; font-weight: 600; cursor: pointer">Send Selected{{selText}}</button>
 </div>
 </div>
 </sc-if>
@@ -120,7 +129,64 @@
 </div>
 </sc-if>
 
-<sc-if value="{{isSend}}"><div style="max-width: 720px; display: flex; flex-direction: column; gap: 16px"><h1 style="margin: 0; color: #e8a84a; font-size: 26px">Send</h1><div style="background: #1d1d1d; border-radius: 14px; padding: 22px 24px"><strong>Not ready yet.</strong> This version can only show your wallet. Sending comes next. Until then, send from zSide in BitWindow, and it will show up here.</div></div></sc-if>
+<sc-if value="{{isReview}}">
+<div style="max-width: 640px; display: flex; flex-direction: column; gap: 16px; background: #1d1d1d; border-radius: 14px; padding: 26px 28px">
+<h1 style="margin: 0; color: #e8a84a; font-size: 26px">Check before you confirm</h1>
+<div><div style="color: #b5b5b5">{{rv.verb}}</div><div style="font-size: 30px; font-weight: 700">{{rv.amount}} ECX</div></div>
+<sc-if value="{{rv.to}}"><div><div style="color: #b5b5b5">{{rv.toName}}</div><div class="mono">{{rv.to}}</div></div></sc-if>
+<div><div style="color: #b5b5b5">Label</div><div style="overflow-wrap: anywhere">{{rv.label}}</div></div>
+<div><div style="color: #b5b5b5">Privacy</div><div>{{rv.privacy}}</div></div>
+<div><div style="color: #b5b5b5">Coins used</div><sc-for list="{{rv.coins}}" as="u"><div>{{u.label}}</div></sc-for></div>
+<div><div style="color: #b5b5b5">Fee</div><div>{{rv.fee}}</div></div>
+<div><div style="color: #b5b5b5">Total with fee</div><div>{{rv.total}} ECX</div></div>
+<sc-if value="{{rv.change}}"><div><div style="color: #b5b5b5">Change that comes back to you</div><div>{{rv.change}}</div></div></sc-if>
+<sc-for list="{{rv.warnings}}" as="w"><div role="alert" style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 12px 16px">{{w}}</div></sc-for>
+<sc-if value="{{rv.error}}"><div role="alert" style="background: #3b1a18; color: #ffb4ae; border-radius: 10px; padding: 12px 16px">{{rv.error}}</div></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 10px"><sc-if value="{{rv.canConfirm}}"><button onClick="{{confirmNow}}" disabled="{{sending}}" style="min-height: 48px; padding: 0 26px; border: 0; border-radius: 10px; background: #e8a84a; color: #111; font-weight: 700; cursor: pointer">{{rv.button}}</button></sc-if><button onClick="{{backToEdit}}" disabled="{{sending}}" style="min-height: 48px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Go back</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSend}}">
+<div style="display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0; color: #e8a84a; font-size: 26px">Send</h1>
+<div style="display: flex; flex-direction: column; gap: 22px">
+<div style="max-width: 820px; display: flex; flex-direction: column; gap: 14px">
+<label style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px"><span style="flex: 0 0 80px; font-weight: 600">Pay to:</span><input value="{{addr}}" onChange="{{setAddr}}" style="flex: 1 1 300px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background: #1d1d1d; color: #f2f2f2; box-sizing: border-box; font-family: Inconsolata, monospace"></label>
+<div style="background: {{sendBg}}; color: {{sendFg}}; border-radius: 10px; padding: 12px 16px"><strong>{{sendTitle}}</strong> {{sendText}}</div>
+<label style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px"><span style="flex: 0 0 80px; font-weight: 600">Label:</span><input value="{{slabel}}" onChange="{{setSlabel}}" placeholder="What is this payment for? Only you see this" maxlength="500" style="flex: 1 1 300px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background: #1d1d1d; color: #f2f2f2; box-sizing: border-box"></label>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px"><span style="flex: 0 0 80px; font-weight: 600">Amount:</span><div style="flex: 1 1 300px; min-width: 0; display: flex; flex-wrap: wrap; gap: 10px"><input aria-label="Amount" value="{{amt}}" onChange="{{setAmt}}" inputmode="decimal" style="flex: 1 1 160px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background: #1d1d1d; color: #f2f2f2; box-sizing: border-box"><select aria-label="Amount unit" value="{{unit}}" onChange="{{setUnit}}" style="min-height: 48px; padding: 0 34px 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background-color: #1d1d1d; color: #f2f2f2; box-sizing: border-box"><option value="ECX">ECX</option><option value="sats">sats</option></select><button onClick="{{setMax}}" aria-pressed="{{isMax}}" style="min-height: 48px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Max</button></div></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: #c4c4c4"><span style="flex: 0 0 80px; font-weight: 600"><br></span><span>{{availText}} {{avail}}</span></div>
+</div>
+<div style="max-width: 820px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; color: #e8a84a; font-size: 20px">Fee</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px"><span style="flex: 0 0 80px; font-weight: 600">Range:</span><div style="flex: 1 1 300px; min-width: 0"><input class="fs" type="range" aria-label="Fee" aria-valuetext="{{feeText}}" min="0" max="7" step="0.05" value="{{feePos}}" onChange="{{setFeePos}}" style="width: 100%; height: 28px; margin: 0; display: block"><div aria-hidden="true" style="display: flex; justify-content: space-between; color: #b5b5b5; font-size: 13px"><sc-for list="{{feeTicks}}" as="k"><span style="width: 20px; display: flex; justify-content: center">{{k}}</span></sc-for></div></div></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px"><span style="flex: 0 0 80px; font-weight: 600">Fee:</span><div style="flex: 1 1 300px; min-width: 0; display: flex; flex-wrap: wrap; gap: 10px"><input aria-label="Fee amount" value="{{fee}}" onChange="{{setFee}}" inputmode="decimal" style="flex: 0 1 180px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background: #1d1d1d; color: #f2f2f2; box-sizing: border-box"><select aria-label="Fee unit" value="{{feeUnit}}" onChange="{{setFeeUnit}}" style="min-height: 48px; padding: 0 34px 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background-color: #1d1d1d; color: #f2f2f2; box-sizing: border-box"><option value="ECX">ECX</option><option value="sats">sats</option></select></div></div>
+<div aria-live="polite" style="color: {{feeNoteFg}}; background: {{feeNoteBg}}; padding: {{feeNotePad}}; border-radius: 10px">{{feeNote}}</div>
+<sc-if value="{{feeWarn}}"><button onClick="{{stdFee}}" style="align-self: flex-start; min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Use 1,000 sats</button></sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: #c4c4c4"><span>{{pickNote}}</span><sc-if value="{{canPick}}"><button onClick="{{pickAct}}" style="min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #e8a84a; font-weight: 600; text-decoration: underline; cursor: pointer">{{pickBtn}}</button></sc-if></div>
+<sc-if value="{{sendOk}}"><section style="background: #1d1d1d; border-radius: 14px; padding: 20px; overflow-x: auto">
+<div style="min-width: 880px">
+<div style="display: flex; justify-content: space-between; margin-bottom: 12px"><h2 style="margin: 0; font-size: 17px">Inputs</h2><h2 style="margin: 0; font-size: 17px; width: calc(50% - 124px)">Outputs</h2></div>
+<div style="display: flex; align-items: center">
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{sd.ins}}" as="i"><div style="height: 76px; box-sizing: border-box; background: #2a2a2a; border-radius: 10px; padding: 13px 14px"><div style="display: flex; justify-content: space-between; gap: 12px; white-space: nowrap"><span style="font-weight: 600; color: {{i.color}}">{{i.kind}}</span><span style="font-weight: 600">{{i.amount}}</span></div><div style="font-family: Inconsolata, monospace; font-size: 13px; color: #c4c4c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{i.addr}}</div></div></sc-for>
+</div>
+<svg width="70" height="{{sd.h}}" fill="none" stroke="#8a8a8a" stroke-width="1.5" aria-hidden="true" style="flex: none"><path d="{{sd.dIn}}"></path></svg>
+<div style="width: 108px; flex: none; text-align: center; font-weight: 600">Transaction</div>
+<svg width="70" height="{{sd.h}}" fill="none" stroke="#8a8a8a" stroke-width="1.5" aria-hidden="true" style="flex: none"><path d="{{sd.dOut}}"></path></svg>
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{sd.flow}}" as="o"><div style="height: 76px; box-sizing: border-box; background: #2a2a2a; border-radius: 10px; padding: 13px 14px"><div style="display: flex; justify-content: space-between; gap: 12px; white-space: nowrap"><span style="font-weight: 600; color: {{o.color}}">{{o.kind}}</span><span style="font-weight: 600">{{o.amount}}</span></div><div style="font-family: Inconsolata, monospace; font-size: 13px; color: #c4c4c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{o.addr}}</div></div></sc-for>
+</div>
+</div>
+</div>
+</section></sc-if>
+<sc-for list="{{sWarn}}" as="w"><div role="status" style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 12px 16px">{{w}}</div></sc-for>
+<div aria-live="polite" style="color: #ff9a92; min-height: 22px">{{sendError}}</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px"><button onClick="{{clearSend}}" style="min-height: 48px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Clear</button><button onClick="{{review}}" disabled="{{cantSend}}" style="min-height: 48px; padding: 0 26px; border: 0; border-radius: 10px; background: {{sendBtnBg}}; color: {{sendBtnFg}}; font-weight: 700; cursor: pointer">Review payment</button></div>
+</div>
+</div>
+</sc-if>
 
 <sc-if value="{{isReceive}}">
 <div style="max-width: 620px; display: flex; flex-direction: column; gap: 22px">
@@ -140,7 +206,23 @@
 </div>
 </sc-if>
 
-<sc-if value="{{isPrivacy}}"><div style="max-width: 720px; display: flex; flex-direction: column; gap: 16px"><h1 style="margin: 0; color: #e8a84a; font-size: 26px">Privacy</h1><div style="background: #1d1d1d; border-radius: 14px; padding: 22px 24px"><strong>Not ready yet.</strong> This version can only show your wallet. Making coins private or public comes next. Until then, use zSide in BitWindow, and it will show up here.</div></div></sc-if>
+<sc-if value="{{isPrivacy}}">
+<div style="max-width: 620px; display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0; color: #e8a84a; font-size: 26px">Privacy</h1>
+<div role="group" aria-label="Direction" style="display: flex; gap: 4px; background: #1d1d1d; border-radius: 10px; padding: 4px">
+<button onClick="{{toPriv}}" aria-pressed="{{dp}}" style="flex: 1; min-height: 46px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; background: {{dpBg}}; color: #f2f2f2">Make private</button>
+<button onClick="{{toPub}}" aria-pressed="{{dq}}" style="flex: 1; min-height: 46px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; background: {{dqBg}}; color: #f2f2f2">Make public</button>
+</div>
+<p style="margin: 0; color: #c4c4c4">{{dirText}}</p>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 600">Amount</span><div style="display: flex; gap: 10px"><input aria-label="Amount" value="{{pamt}}" onChange="{{setPamt}}" inputmode="decimal" style="flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background: #1d1d1d; color: #f2f2f2; box-sizing: border-box"><select aria-label="Amount unit" value="{{unit}}" onChange="{{setUnit}}" style="min-height: 48px; padding: 0 34px 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background-color: #1d1d1d; color: #f2f2f2; box-sizing: border-box"><option value="ECX">ECX</option><option value="sats">sats</option></select><button onClick="{{pMax}}" aria-pressed="{{pIsMax}}" style="min-height: 48px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Max</button></div></div>
+<label style="display: flex; flex-direction: column; gap: 8px; font-weight: 600">Label<input value="{{plabel}}" onChange="{{setPlabel}}" placeholder="Only you see this" style="width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background: #1d1d1d; color: #f2f2f2; box-sizing: border-box"></label>
+<div style="background: #1d1d1d; border-radius: 14px; padding: 18px 20px"><div style="font-weight: 600">Coins used</div><sc-for list="{{pUsed}}" as="u"><div style="color: #c4c4c4">{{u.label}}</div></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: #c4c4c4"><span>{{pChange}}</span><span>Fee: 1,000 sats</span></div>
+<sc-for list="{{pWarn}}" as="w"><div role="status" style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 12px 16px">{{w}}</div></sc-for>
+<div aria-live="polite" style="color: #ff9a92">{{pError}}</div>
+<button onClick="{{pReview}}" disabled="{{pBad}}" style="min-height: 48px; border: 0; border-radius: 10px; background: {{pBg}}; color: {{pFg}}; font-weight: 700; cursor: pointer">{{dirBtn}}</button>
+</div>
+</sc-if>
 
 <sc-if value="{{isMove}}">
 <div style="display: flex; flex-direction: column; gap: 22px">
@@ -152,7 +234,41 @@
 <div style="background: #2a2a2a; border-radius: 10px; padding: 14px; font-family: Inconsolata, monospace; font-size: 14px; overflow-wrap: anywhere">{{depAddr}}</div>
 <button onClick="{{copyDep}}" style="align-self: flex-start; min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #e8a84a; color: #111; font-weight: 700; cursor: pointer">{{copyDepText}}</button>
 </section>
-<section style="flex: 1 1 320px; background: #1d1d1d; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 20px">Withdraw</h2><p style="margin: 0"><strong>Not ready yet.</strong> This version can only show your wallet. Until withdrawals are added, use zSide in BitWindow.</p></section>
+<section style="flex: 2 1 600px; min-width: 0; background: #1d1d1d; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 20px">Withdraw</h2>
+<div style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 14px"><strong>This can take months.</strong> Miners have to vote for every withdrawal. If the vote fails, the coins return to your public balance.</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div>
+<h3 style="margin: 0; font-size: 16px">Choose public coins to withdraw</h3>
+<div style="overflow-x: auto; border: 1px solid #3a3a3a; border-radius: 8px; margin-top: 10px">
+<table class="t" style="width: 100%; min-width: 560px">
+<thead><tr><th scope="col" style="width: 27%; background: transparent; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a">Date</th><th scope="col" style="width: 20%; background: transparent; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a">Output</th><th scope="col" style="width: 31%; background: transparent; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a">Label</th><th scope="col" style="width: 22%; background: transparent; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a; text-align: right">Value</th></tr></thead>
+<tbody><sc-for list="{{wCoins}}" as="c"><tr onClick="{{c.pick}}" style="background: {{c.bg}}; color: {{c.fg}}">
+<td style="padding: 4px 14px; height: 40px; "><button aria-pressed="{{c.on}}" style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; white-space: nowrap">{{c.dateText}}</button></td>
+<td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap">{{c.output}}</td>
+<td style="padding: 4px 14px; height: 40px; ">{{c.label}}</td>
+<td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{c.valueText}}</td>
+</tr></sc-for><sc-if value="{{wNone}}"><tr><td colspan="4" style="padding: 14px; color: #c4c4c4">No public coins are ready to withdraw.</td></tr></sc-if></tbody>
+</table>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; color: #c4c4c4"><span>{{wPicked}}</span><span>Private coins have to be made public first. <button onClick="{{goPublic}}" style="min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #e8a84a; font-weight: 600; text-decoration: underline; cursor: pointer">Make public</button></span></div>
+</div>
+<label style="display: flex; flex-direction: column; gap: 8px; font-weight: 600">Your eCash address<input value="{{wAddr}}" onChange="{{setWAddr}}" placeholder="bc1…" style="min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background: #121212; color: #f2f2f2; box-sizing: border-box; width: 100%"></label>
+<label style="display: flex; flex-direction: column; gap: 8px; font-weight: 600">Label<input value="{{wLabel}}" onChange="{{setWLabel}}" placeholder="Only you see this" maxlength="500" style="min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background: #121212; color: #f2f2f2; box-sizing: border-box; width: 100%"></label>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px">
+<label style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px; font-weight: 600">Amount<input value="{{wAmt}}" onChange="{{setWAmt}}" inputmode="decimal" placeholder="0" style="min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background: #121212; color: #f2f2f2; box-sizing: border-box; width: 100%"></label>
+<select aria-label="Amount unit" value="{{unit}}" onChange="{{setUnit}}" style="min-height: 48px; padding: 0 34px 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background-color: #121212; color: #f2f2f2; box-sizing: border-box"><option value="ECX">ECX</option><option value="sats">sats</option></select>
+<button onClick="{{wMax}}" aria-pressed="{{wIsMax}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer; min-height: 48px">Max</button>
+</div>
+<dl style="margin: 0; display: flex; flex-direction: column; gap: 6px; color: #c4c4c4">
+<div style="display: flex; justify-content: space-between"><dt>zSide fee</dt><dd style="margin: 0">0.00001000 ECX</dd></div>
+<div style="display: flex; justify-content: space-between"><dt>eCash fee</dt><dd style="margin: 0">0.00010000 ECX</dd></div>
+<div style="display: flex; justify-content: space-between"><dt>Change (stays public on zSide)</dt><dd style="margin: 0">{{wChange}}</dd></div>
+</dl>
+<div aria-live="polite" style="color: #ff9a92">{{wError}}</div>
+<button onClick="{{wReview}}" disabled="{{wBad}}" style="min-height: 48px; border: 0; border-radius: 10px; background: {{wBg}}; color: {{wFg}}; font-weight: 700; cursor: pointer">Review withdrawal</button>
+</div>
+</section>
 </div>
 </div>
 </sc-if>
