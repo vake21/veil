@@ -5,8 +5,8 @@ const el = (tag, props = {}, ...kids) => { const { on, ...rest } = props, n = do
 let tabs = { active: null, open: [], closed: [] }, step = 'form', form = { name: '', how: 'new', mode: '', phrase: '' }, found = false, draft = null;
 
 function drawBar() {
-  const tab = (id, text, cls) => el('button', { role: 'tab', text, title: text, class: cls, 'aria-selected': String(tabs.active === id), on: { click: () => { if (id === null && tabs.active !== null) start(); shell.select(id); } } });
-  bar.replaceChildren(...tabs.open.map((t) => tab(t.id, t.name, '')), tab(null, '+ New wallet', 'new'));
+  const tab = (id, text) => el('button', { role: 'tab', text, title: text, 'aria-selected': String(tabs.active === id), on: { click: () => shell.select(id) } });
+  bar.replaceChildren(...tabs.open.map((t) => tab(t.id, t.name)));
 }
 async function start() { if (step !== 'form') return; drawPage(); found = await shell.detect(); if (step === 'form') { form.mode ||= found ? 'bitwindow' : 'public'; drawPage(); } }
 
