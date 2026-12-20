@@ -40,3 +40,10 @@ test('a payment on its way from private coins is listed as received', () => {
   const v = require('../src/history').build({ publicAddrs: ['me'], privateAddrs: [], utxos: [], stxos: [], unconfirmedUtxos: [{ outpoint, output: tx.outputs[0] }], unconfirmedStxos: [], notes: [], txs: { 'pending-1': { tx, height: null, time: null } } });
   require('node:assert').deepEqual([v.txs.length, v.txs[0].title, v.txs[0].value, v.txs[0].wait, v.coins[0].wait], [1, 'Received', 500, true, true]);
 });
+
+test('a private coin sent by someone else gets the date its arrival was noticed', () => {
+  const b = base(); b.notes = [{ nullifier: '0xn1', recipient: b.privateAddrs[0], value_sats: 5000 }]; b.privateEvents = [{ id: 1, delta: 5000, height: 7, time: 1700000000 }];
+  const v = build(b), c = v.coins.find((x) => x.key === 'Note:0xn1'); assert.equal(c.time, 1700000000); assert.equal(v.txs[c.tx].title, 'Private coins arrived'); assert.equal(c.output, null);
+  b.privateEvents.push({ id: 2, delta: 5000, height: 8, time: 1700000600 }); b.notes.push({ nullifier: '0xn2', recipient: b.privateAddrs[0], value_sats: 5000 });
+  assert.ok(build(b).coins.filter((x) => x.type === 'Private').every((x) => x.time === null), 'two arrivals of the same amount cannot be told apart');
+});

@@ -90,7 +90,8 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
 
   const coins = [...outs.values()].filter((o) => !o.spent && !withdrawal(o.out)).map((o) => { const t = at.get(opTxid(o.op)); return { key: o.key, op: o.op, type: Pub, value: valueOf(o.out), addr: o.out.address, output: opTxid(o.op) + ':' + opVout(o.op), tx: t?.i ?? null, time: t?.time ?? null, wait: !!o.wait, change: !!t?.change?.has(opVout(o.op)) }; });
   const shields = rows.filter((r) => r.type === 'Public → Private');
-  notes.forEach((n) => { const same = shields.filter((r) => r.amount === n.value_sats), t = same.length === 1 ? same[0] : null; coins.push({ key: 'Note:' + n.nullifier, type: Priv, value: n.value_sats, addr: n.recipient, output: t ? t.id + ':private' : null, tx: t?.i ?? null, time: t?.time ?? null, wait: false, change: false }); });
+  const arrived = rows.filter((r) => r.id.startsWith('private-') && r.value > 0); // private coins sent here by someone else
+  notes.forEach((n) => { const same = [...shields, ...arrived].filter((r) => r.amount === n.value_sats), t = same.length === 1 ? same[0] : null; coins.push({ key: 'Note:' + n.nullifier, type: Priv, value: n.value_sats, addr: n.recipient, output: t && shields.includes(t) ? t.id + ':private' : null, tx: t?.i ?? null, time: t?.time ?? null, wait: false, change: false }); });
 
   const used = new Map();
   const touch = (addr, type, r, change) => { const a = used.get(addr) || { addr, type, tx: r?.i ?? null, txs: new Set(), change: false }; if (r) a.txs.add(r.i); a.change ||= change; used.set(addr, a); };
