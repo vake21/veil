@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
-    "pack": "electron-packager . \"zSide Wallet\" --out=dist --overwrite --icon=build/icon.icns --app-bundle-id=com.mergemined.zsidewallet --ignore=\"^/(dist|test|build)\""
+    "pack": "electron-packager . \"zSide Wallet\" --out=dist --overwrite --icon=build/icon.icns --app-bundle-id=com.mergemined.zsidewallet --ignore=\"^/(dist|test|build)\" && codesign --force --deep --sign - \"dist/zSide Wallet-darwin-arm64/zSide Wallet.app\""
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
