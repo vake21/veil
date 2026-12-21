@@ -4,6 +4,8 @@
 const fs = require('node:fs'), path = require('node:path'), { randomUUID } = require('node:crypto');
 const { connect } = require('./node'), { Wallet, Store } = require('./wallet'), { Runner } = require('./runner'), { Engine } = require('./engine'), vault = require('./vault');
 
+// Always-on zSide peer run alongside eCash Meter (public enforcer, UDP 4098), so a wallet need not rely on one public node
+const PEERS = ['167.233.241.130:4098'];
 const LOCAL = 'http://127.0.0.1:50051', PUBLIC = 'https://seed.ecash.eu.com/enforcer', ZSIDE = 'http://127.0.0.1:6098', NOWHERE = 'http://127.0.0.1:9';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), DATA = 'wallet-data.json', KEYS = 'wallet.mdb/data.mdb', SEED = 'first-start';
 const isLocal = (u) => ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
@@ -130,7 +132,7 @@ class Wallets {
     this.file.get('wallets', [{ id: 'bitwindow', name: 'BitWindow', kind: 'bitwindow', open: true }]); this.entry('bitwindow').open = true; this.file.save(); // a closed BitWindow tab is back the next time
     for (const x of fs.existsSync(path.join(home, 'open')) ? fs.readdirSync(path.join(home, 'open')) : []) if (/\.(new|old)$/.test(x)) fs.rmSync(path.join(home, 'open', x), { recursive: true, force: true }); // half done when the app was cut off; the wallet file is whole
     const conn = () => ({ mode: 'bitwindow', ...this.file.get('connection', {}) });
-    this.engine = new Engine({ ...options, enforcer: () => this.addresses(conn()).enforcer, peers: () => (options.network === 'regtest' ? ['127.0.0.1:24098'] : conn().mode === 'bitwindow' ? ['127.0.0.1:4098'] : []) });
+    this.engine = new Engine({ ...options, enforcer: () => this.addresses(conn()).enforcer, peers: () => (options.network === 'regtest' ? ['127.0.0.1:24098'] : [...(conn().mode === 'bitwindow' ? ['127.0.0.1:4098'] : []), ...PEERS]) });
   }
   addresses(c) { return c.mode === 'own' ? c : { zside: ZSIDE, enforcer: c.mode === 'public' ? this.options.publicServer || PUBLIC : this.options.enforcer || LOCAL }; }
   get list() { return this.file.data.wallets; }
