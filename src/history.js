@@ -42,7 +42,7 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
     const t = opType(o.op);
     if (t === 'Deposit') rows.push({ ...single(o.op, o.out, deposits[opTxid(o.op)], 'Deposit from eCash', side('eCash deposit', 'eCash', 'From an eCash wallet', valueOf(o.out)), 'Deposits always arrive as public coins. The fee was paid on eCash.'), block: deposits[opTxid(o.op)]?.height, chain: 'eCash' });
     else if (t === 'Coinbase') rows.push({ ...single(o.op, o.out, coinbases[opTxid(o.op)], 'Block reward', side('Block reward', 'eCash', 'Fees from the zSide block you mined', valueOf(o.out)), 'You mined this zSide block, so its fees were paid to you.'), block: coinbases[opTxid(o.op)]?.height });
-    else if (t !== 'Regular') rows.push(single(o.op, o.out, null, 'Withdrawal returned', side('Returned withdrawal', 'eCash', 'The withdrawal did not go through', valueOf(o.out)), 'Miners did not approve this withdrawal, so the coins came back as public coins.'));
+    else if (t !== 'Regular') rows.push({ ...single(o.op, o.out, null, 'Withdrawal returned', side('Returned withdrawal', 'eCash', 'The withdrawal did not go through', valueOf(o.out)), 'Miners did not approve this withdrawal, so the coins came back as public coins.'), type: 'Withdrawal' });
   }
 
   const regular = Object.entries(txs).map(([id, t]) => ({ id, ...t })).sort((a, b) => (a.height ?? Infinity) - (b.height ?? Infinity));
@@ -62,7 +62,7 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
     let type = Pub, title, amount, note;
     if (toPrivate) { type = 'Public → Private'; title = 'Made private'; amount = -balance; book -= balance; note = 'Only the fee left your wallet. The amount made private is visible to everyone, but what you do with it afterwards is hidden.'; }
     else if (fromPrivate) { type = 'Private → Public'; title = 'Made public'; amount = back; book -= balance; note = 'Only the fee left your wallet. The amount made public is visible to everyone, but not which private coin it came from.'; }
-    else if (sentPublic && wd) { title = 'Withdrawal to eCash'; amount = withdrawal(wd).value_sats ?? withdrawal(wd).value; note = 'Miners vote on every withdrawal, which can take months.'; }
+    else if (sentPublic && wd) { type = 'Withdrawal'; title = 'Withdrawal to eCash'; amount = withdrawal(wd).value_sats ?? withdrawal(wd).value; note = 'Miners vote on every withdrawal, which can take months.'; }
     else if (sentPublic && !others.length) { title = 'Moved to yourself'; amount = back; note = 'Both ends of this payment are yours, so only the fee left your wallet.'; }
     else if (sentPublic) { title = 'Sent'; amount = others.reduce((a, o) => a + valueOf(o), 0); note = 'This was a public payment, so anyone can see it.'; }
     else { title = 'Received'; amount = back; note = 'This was a public payment, so anyone can see it.'; }
