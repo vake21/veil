@@ -18,7 +18,7 @@ const base = () => ({
 const sum = (xs) => xs.reduce((a, c) => a + c.value, 0);
 test('every kind of transaction is recognised and adds up', () => {
   const v = build(base());
-  assert.deepEqual(v.txs.map((t) => [t.title, t.type, t.value, t.fee]), [['Deposit from eCash', 'Public', 1000, null], ['Made private', 'Public → Private', -10, 10], ['Made public', 'Private → Public', -10, 10], ['Sent', 'Public', -110, 10], ['Received', 'Public', 50, 5], ['Withdrawal to eCash', 'Withdrawal', -55, 10]]);
+  assert.deepEqual(v.txs.map((t) => [t.title, t.type, t.value, t.fee]), [['Deposit from eCash', 'Deposit', 1000, null], ['Made private', 'Public → Private', -10, 10], ['Made public', 'Private → Public', -10, 10], ['Sent', 'Public', -110, 10], ['Received', 'Public', 50, 5], ['Withdrawal to eCash', 'Withdrawal', -55, 10]]);
   assert.equal(v.txs.at(-1).bal, 865); assert.equal(sum(v.coins), 865); assert.equal(v.privateBook, 400);
   for (const t of v.txs) if (t.fee !== null) assert.equal(t.ins.reduce((a, x) => a + x.sats, 0), t.outs.reduce((a, x) => a + x.sats, 0) + t.fee, t.title);
 });

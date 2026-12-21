@@ -98,7 +98,7 @@ class Wallet {
     this.store.save();
 
     // Private coins on their way: newly made private, or change from a private payment that is not in a block yet
-    const onWay = view.txs.filter((r) => r.wait && r.type !== 'Public'), back = balance.total_shielded_sats - notes.reduce((s, n) => s + n.value_sats, 0) + onWay.reduce((s, r) => s + (r.type === 'Private' ? r.value : r.type === 'Public → Private' ? r.amount : -(r.amount + r.fee)), 0);
+    const onWay = view.txs.filter((r) => r.wait && r.type.includes('Private')), back = balance.total_shielded_sats - notes.reduce((s, n) => s + n.value_sats, 0) + onWay.reduce((s, r) => s + (r.type === 'Private' ? r.value : r.type === 'Public → Private' ? r.amount : -(r.amount + r.fee)), 0);
     if (onWay.length && back > 0) view.coins.push({ key: 'OnTheWay', type: 'Private', value: back, addr: 'On the way to you', output: null, tx: null, time: null, wait: true, change: true });
 
     const listedKeys = new Set(listed.map((u) => opKey(u.outpoint))), spending = new Set(unconfirmedStxos.map((s) => opKey(s.output.outpoint)));

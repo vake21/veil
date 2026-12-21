@@ -40,7 +40,7 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
   const single = (op, out, info, title, from, note) => ({ id: opTxid(op), time: info?.time ?? null, height: info?.height ?? null, type: Pub, title, amount: valueOf(out), value: valueOf(out), fee: null, ins: [from], outs: [side('You (public)', Pub, out.address, valueOf(out), true)], note });
   for (const o of outs.values()) {
     const t = opType(o.op);
-    if (t === 'Deposit') rows.push({ ...single(o.op, o.out, deposits[opTxid(o.op)], 'Deposit from eCash', side('eCash deposit', 'eCash', 'From an eCash wallet', valueOf(o.out)), 'Deposits always arrive as public coins. The fee was paid on eCash.'), block: deposits[opTxid(o.op)]?.height, chain: 'eCash' });
+    if (t === 'Deposit') rows.push({ ...single(o.op, o.out, deposits[opTxid(o.op)], 'Deposit from eCash', side('eCash deposit', 'eCash', 'From an eCash wallet', valueOf(o.out)), 'Deposits always arrive as public coins. The fee was paid on eCash.'), type: 'Deposit', block: deposits[opTxid(o.op)]?.height, chain: 'eCash' });
     else if (t === 'Coinbase') rows.push({ ...single(o.op, o.out, coinbases[opTxid(o.op)], 'Block reward', side('Block reward', 'eCash', 'Fees from the zSide block you mined', valueOf(o.out)), 'You mined this zSide block, so its fees were paid to you.'), block: coinbases[opTxid(o.op)]?.height });
     else if (t !== 'Regular') rows.push({ ...single(o.op, o.out, null, 'Withdrawal returned', side('Returned withdrawal', 'eCash', 'The withdrawal did not go through', valueOf(o.out)), 'Miners did not approve this withdrawal, so the coins came back as public coins.'), type: 'Withdrawal' });
   }

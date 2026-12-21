@@ -41,7 +41,7 @@
 <tbody>
 <sc-for list="{{txs}}" as="t"><tr onClick="{{t.open}}">
 <td style="padding: 4px 14px; height: 40px; "><button style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums">{{t.dateText}}</button></td>
-<td style="padding: 4px 14px; height: 40px; color: {{t.typeColor}}; white-space: nowrap">{{t.type}}</td>
+<td style="padding: 4px 14px; height: 40px; white-space: nowrap"><sc-for list="{{t.typeParts}}" as="p"><span style="color: {{p.color}}">{{p.text}}</span></sc-for></td>
 <td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="{{t.title}}" title="Click to add a label" value="{{t.label}}" onChange="{{t.setLabel}}" onCommit="{{t.carry}}" onClick="{{stop}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
 <td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: {{t.color}}">{{t.valueText}}</td>
 <td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{t.balText}}</td>
