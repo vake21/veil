@@ -1,13 +1,14 @@
 // The list of wallets. Each one is a tab. A wallet of this app is one encrypted file; while it is in use, its
 // contents are unpacked in this app's own folder, because the zSide node can only work with unencrypted keys.
 'use strict';
+const dns = require('dns').promises;
 const fs = require('node:fs'), path = require('node:path'), { randomUUID } = require('node:crypto');
 const { connect } = require('./node'), { Wallet, Store } = require('./wallet'), { Runner } = require('./runner'), { Engine } = require('./engine'), vault = require('./vault');
 
 // zSide servers a wallet's own node can sync from. The node always also contacts zSide's built-in seed peers,
 // which include the original server; choosing the eCash Meter server adds a second, always-on one.
 const SERVERS = [
-  { id: 'ecashmeter', label: 'eCash Meter server', addr: '167.233.241.130:4098' },
+  { id: 'ecashmeter', label: 'eCash Meter server', addr: 'zside.ecashmeter.com:4098' },
   { id: 'original', label: 'Original zSide server', addr: '89.167.45.85:4098', builtIn: true },
 ];
 const LOCAL = 'http://127.0.0.1:50051', PUBLIC = 'https://seed.ecash.eu.com/enforcer', ZSIDE = 'http://127.0.0.1:6098', NOWHERE = 'http://127.0.0.1:9';
@@ -137,8 +138,11 @@ class Session {
   async testServer(id) {
     if (!this.own) return { error: 'This wallet uses BitWindow\'s own zSide node.' };
     const s = SERVERS.find((x) => x.id === id) || this.owner.server(), node = this.wallet.node;
-    const find = async () => (await node.peer('list_peers')).find((p) => p.address === s.addr);
     try { await node.peer('list_peers'); } catch { return { ok: false, why: 'Your zSide node is not running yet.' }; }
+    // The node lists peers by IP address, so look the name up first
+    const [host, port] = [s.addr.slice(0, s.addr.lastIndexOf(':')), s.addr.slice(s.addr.lastIndexOf(':') + 1)];
+    let ips; try { ips = new Set([s.addr, ...(await dns.lookup(host, { all: true, family: 4 })).map((a) => a.address + ':' + port)]); } catch { return { ok: false, why: `The name ${host} cannot be found yet.` }; }
+    const find = async () => (await node.peer('list_peers')).find((p) => ips.has(p.address));
     let ok = false;
     try { if ((await find())?.status !== 'Connected') await node.peer('connect_peer', s.addr); } catch (e) { if (/already connected/i.test(e.message)) ok = true; }
     for (let i = 0; i < 15 && !ok; i++) { ok = (await find().catch(() => null))?.status === 'Connected'; if (!ok) await wait(1000); }
