@@ -4,8 +4,12 @@
 const fs = require('node:fs'), path = require('node:path'), { randomUUID } = require('node:crypto');
 const { connect } = require('./node'), { Wallet, Store } = require('./wallet'), { Runner } = require('./runner'), { Engine } = require('./engine'), vault = require('./vault');
 
-// Always-on zSide peer run alongside eCash Meter (public enforcer, UDP 4098), so a wallet need not rely on one public node
-const PEERS = ['167.233.241.130:4098'];
+// zSide servers a wallet's own node can sync from. The node always also contacts zSide's built-in seed peers,
+// which include the original server; choosing the eCash Meter server adds a second, always-on one.
+const SERVERS = [
+  { id: 'ecashmeter', label: 'eCash Meter server', addr: '167.233.241.130:4098' },
+  { id: 'original', label: 'Original zSide server', addr: '89.167.45.85:4098', builtIn: true },
+];
 const LOCAL = 'http://127.0.0.1:50051', PUBLIC = 'https://seed.ecash.eu.com/enforcer', ZSIDE = 'http://127.0.0.1:6098', NOWHERE = 'http://127.0.0.1:9';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), DATA = 'wallet-data.json', KEYS = 'wallet.mdb/data.mdb', SEED = 'first-start';
 const isLocal = (u) => ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
@@ -113,9 +117,33 @@ class Session {
     if (this.wallet.sending) return { error: 'Wait until your payment has been sent.' };
     const modes = this.own ? ['bitwindow', 'own', 'public'] : ['bitwindow', 'own'], next = { mode: modes.includes(c.mode) ? c.mode : 'bitwindow', zside: this.own ? ZSIDE : String(c.zside), enforcer: String(c.enforcer) };
     if (next.mode === 'own') try { checkAddresses(next); } catch (e) { return { error: e.message }; }
-    if (this.own) { this.owner.file.data.connection = next; this.owner.file.save(); this.owner.engine.restart(); }
+    if (this.own) { this.owner.file.data.connection = { ...next, server: this.owner.server().id }; this.owner.file.save(); this.owner.engine.restart(); }
     else { this.store.data.connection = next; this.store.save(); this.zside = this.addresses().zside; this.wallet = new Wallet(connect(this.addresses()), this.store, this.network); }
     return {};
+  }
+
+  // Which zSide server this app's own node syncs from (BitWindow wallets use BitWindow's node)
+  servers() { return { list: SERVERS.map(({ id, label, addr }) => ({ id, label, addr })), chosen: this.own ? this.owner.server().id : null }; }
+  async setServer(id) {
+    if (!this.own) return { error: 'This wallet uses BitWindow\'s own zSide node.' };
+    const s = SERVERS.find((x) => x.id === id), was = this.owner.server(); if (!s) return { error: 'Unknown server.' };
+    if (this.wallet.sending) return { error: 'Wait until your payment has been sent.' };
+    this.owner.file.data.connection = { ...this.owner.file.get('connection', {}), server: s.id }; this.owner.file.save();
+    if (!s.builtIn) await this.wallet.node.peer('connect_peer', s.addr).catch(() => {}); // takes effect at once
+    else if (!was.builtIn) { await this.wallet.node.peer('forget_peer', was.addr).catch(() => {}); this.owner.engine.restart(); } // a live connection only ends with a restart
+    return {};
+  }
+  // Connects to the server (if not yet) and waits up to 15 seconds for the connection
+  async testServer(id) {
+    if (!this.own) return { error: 'This wallet uses BitWindow\'s own zSide node.' };
+    const s = SERVERS.find((x) => x.id === id) || this.owner.server(), node = this.wallet.node;
+    const find = async () => (await node.peer('list_peers')).find((p) => p.address === s.addr);
+    try { await node.peer('list_peers'); } catch { return { ok: false, why: 'Your zSide node is not running yet.' }; }
+    let ok = false;
+    try { if ((await find())?.status !== 'Connected') await node.peer('connect_peer', s.addr); } catch (e) { if (/already connected/i.test(e.message)) ok = true; }
+    for (let i = 0; i < 15 && !ok; i++) { ok = (await find().catch(() => null))?.status === 'Connected'; if (!ok) await wait(1000); }
+    if (!s.builtIn && this.owner.server().id !== s.id) await node.peer('forget_peer', s.addr).catch(() => {}); // only a test: not kept as a peer
+    return ok ? { ok: true } : { ok: false, why: 'No answer from ' + s.addr + ' within 15 seconds.' };
   }
 }
 
@@ -132,8 +160,9 @@ class Wallets {
     this.file.get('wallets', [{ id: 'bitwindow', name: 'BitWindow', kind: 'bitwindow', open: true }]); this.entry('bitwindow').open = true; this.file.save(); // a closed BitWindow tab is back the next time
     for (const x of fs.existsSync(path.join(home, 'open')) ? fs.readdirSync(path.join(home, 'open')) : []) if (/\.(new|old)$/.test(x)) fs.rmSync(path.join(home, 'open', x), { recursive: true, force: true }); // half done when the app was cut off; the wallet file is whole
     const conn = () => ({ mode: 'bitwindow', ...this.file.get('connection', {}) });
-    this.engine = new Engine({ ...options, enforcer: () => this.addresses(conn()).enforcer, peers: () => (options.network === 'regtest' ? ['127.0.0.1:24098'] : [...(conn().mode === 'bitwindow' ? ['127.0.0.1:4098'] : []), ...PEERS]) });
+    this.engine = new Engine({ ...options, enforcer: () => this.addresses(conn()).enforcer, peers: () => (options.network === 'regtest' ? ['127.0.0.1:24098'] : [...(conn().mode === 'bitwindow' ? ['127.0.0.1:4098'] : []), ...(this.server().builtIn ? [] : [this.server().addr])]) });
   }
+  server() { const id = this.file.get('connection', {}).server; return SERVERS.find((s) => s.id === id) || SERVERS[0]; }
   addresses(c) { return c.mode === 'own' ? c : { zside: ZSIDE, enforcer: c.mode === 'public' ? this.options.publicServer || PUBLIC : this.options.enforcer || LOCAL }; }
   get list() { return this.file.data.wallets; }
   entry(id) { const e = this.list.find((w) => w.id === id); if (!e) throw new Error('No such wallet'); return e; }

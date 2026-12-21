@@ -8,6 +8,8 @@ const ALLOWED = new Set([
   // These add an address to the wallet. They cannot spend.
   'get_new_transparent_address', 'get_new_shielded_address',
 ]);
+// These only change which zSide nodes this node talks to. They cannot spend.
+const PEER = new Set(['list_peers', 'connect_peer', 'forget_peer']);
 // These move coins. Only Wallet.confirm uses them, after the payment was reviewed.
 const SPEND = new Set(['create_shielded_transfer', 'create_shield', 'create_unshield', 'sign_transaction', 'submit_transaction']);
 
@@ -25,7 +27,7 @@ function connect({ zside = 'http://127.0.0.1:6098', enforcer = 'http://127.0.0.1
     return r.result;
   };
   return {
-    rpc: call(ALLOWED, 20000), spend: call(SPEND, 180000),
+    rpc: call(ALLOWED, 20000), spend: call(SPEND, 180000), peer: call(PEER, 15000),
     enforcer: (method, body) => post(enforcer.replace(/\/+$/, '') + '/cusf.mainchain.v1.ValidatorService/' + method, body),
   };
 }
