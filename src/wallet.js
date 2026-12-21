@@ -104,10 +104,25 @@ class Wallet {
     const listedKeys = new Set(listed.map((u) => opKey(u.outpoint))), spending = new Set(unconfirmedStxos.map((s) => opKey(s.output.outpoint)));
     const missing = utxos.filter((u) => !u.output.content.Withdrawal && !listedKeys.has(opKey(u.outpoint)) && !spending.has(opKey(u.outpoint)));
     await this.markReady(view.coins, { listedKeys, deposits, coinbases });
+    await this.linkPrivate(view);
     const locked = listed.filter((u) => taken.has(opKey(u.outpoint))).map((u) => ({ key: opKey(u.outpoint), value: u.output.content.Value, locked: true }));
     const seen = new Set(this.store.get('labelSeen', [])); labels.arrive(this.store.get('labels', {}), view, seen); this.store.data.labelSeen = [...seen];
     this.store.save();
     return this.last = { ...view, labels: this.store.get('labels', {}), locked, lost: this.store.get('sent', []).filter((s) => (s.lost || s.gone) && !s.hide).length, height: this.chain.length, missing: { count: missing.length, value: missing.reduce((a, u) => a + u.output.content.Value, 0) }, nodeBalance: balance, addressCount: publicAddrs.length };
+  }
+
+  // The node does not say which transaction a private coin came from. A private coin that no payment explains is change:
+  // it came back from the latest private payment (or making coins public) before Veil first saw it. Other private coins
+  // get the date of the block in which Veil first saw them.
+  async linkPrivate(view) {
+    const seenAt = this.store.get('privateSeen', {}), used = new Set(view.coins.map((c) => c.tx).filter((x) => x !== null));
+    const spends = view.txs.filter((r) => !r.wait && r.height !== null && !r.id.startsWith('private-') && ((r.type === 'Private' && r.value < 0) || r.type === 'Private \u2192 Public')).sort((a, b) => a.height - b.height);
+    const loose = view.coins.filter((c) => c.type === 'Private' && c.tx === null && !c.wait && seenAt[c.key]).sort((a, b) => seenAt[a.key] - seenAt[b.key]);
+    for (const c of loose) {
+      const tip = seenAt[c.key] - 1, r = spends.filter((x) => x.height <= tip && !used.has(x.i)).at(-1);
+      if (r) { used.add(r.i); c.tx = r.i; c.output = r.id + ':private'; c.time = r.time; c.change = true; }
+      else if (this.chain[tip]) c.time = await this.timeOf(this.chain[tip]);
+    }
   }
 
   // Says which coins can be spent now, and why the others cannot
