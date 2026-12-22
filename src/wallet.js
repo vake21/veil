@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { build, txidsOf, opKey, opTxid, opType, inputOp } = require('./history');
-const { plan, buildPublic, txidOf, rewardId, idOfText } = require('./spend');
+const { plan, linkRisk, buildPublic, txidOf, rewardId, idOfText } = require('./spend');
 
 const DEPOSIT_WAIT = 50, REWARD_WAIT = 50, PRIVATE_WAIT = 3; // blocks before a coin can be spent, as the zSide node counts them
 
@@ -183,6 +183,7 @@ class Wallet {
     const s = await fresh(); if (s.error) throw new Error(s.error);
     const p = plan(kind, args, s, this.network); this.plans.clear();
     if (p.error) return p;
+    const risk = kind === 'unshield' && linkRisk(p.amount, p.fee, p.avail, s.txs); if (risk) p.warnings.push(risk);
     const id = randomUUID(); this.plans.set(id, p); return { ...p, id };
   }
 

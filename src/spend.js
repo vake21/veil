@@ -124,9 +124,30 @@ function plan(kind, a, data, network = 'mainnet') {
   return r;
 }
 
+/*
+ * Could making this amount public be linked to coins made private earlier? Both amounts are visible to everyone.
+ * txs: the wallet's transactions, oldest first.  Returns a note for the review screen, or ''.
+ */
+const DAY = 86400, ecx = (n) => (n / 1e8).toFixed(8).replace(/\.?0+$/, '');
+function linkRisk(amount, fee, avail, txs = [], now = Math.floor(Date.now() / 1000)) {
+  const at = (t) => t.time ?? now, near = (n, target) => Math.abs(n - target) <= Math.max(target * 0.02, 2 * FEE); // no time yet: it is happening now
+  const shields = txs.map((t, i) => ({ amount: t.amount, time: at(t), type: t.type, out: txs.slice(i + 1).filter((x) => x.type === 'Private → Public').reduce((a, x) => a + x.amount + (x.fee || 0), 0) }))
+    .filter((t) => t.type === 'Public → Private' && now - t.time <= 30 * DAY).reverse();
+  const same = (n) => shields.find((s) => near(n + fee, s.amount)), adds = (n) => shields.find((s) => s.out && near(s.out + n + fee, s.amount));
+  const on = (s) => new Date(s.time * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  let s = same(amount);
+  if (s) {
+    let better = 0; for (let p = 1; p <= s.amount; p *= 10) for (const n of [p, 2 * p, 5 * p]) if (n >= FEE && n <= s.amount / 2 && n + fee <= avail && !same(n) && !adds(n)) better = n;
+    return `This could be linked to you. You made ${ecx(s.amount)} ECX private on ${on(s)}. Making almost the same amount public lets others guess that both were you.` + (better ? ` A different round amount, such as ${ecx(better)} ECX, is harder to match.` : '');
+  }
+  if ((s = adds(amount))) return `This could be linked to you. Together with what you recently made public, this comes to almost the ${ecx(s.amount)} ECX you made private on ${on(s)}. Waiting longer or choosing a smaller amount makes it harder to match.`;
+  if (shields.some((x) => now - x.time < DAY)) return 'You made coins private less than a day ago. Waiting longer before making coins public makes the two harder to link.';
+  return '';
+}
+
 // The ID of the mining reward in a block
 const rewardId = (h) => Buffer.from(blake3(Buffer.concat([hex(h.merkle_root), flip(h.prev_main_hash), ...(h.prev_side_hash ? [Buffer.from([1]), hex(h.prev_side_hash)] : [Buffer.from([0])])]))).toString('hex');
 
 const idOfText = (t) => Buffer.from(blake3(Buffer.from(t))).toString('hex').slice(0, 40);
 
-module.exports = { idOfText, rewardId, plan, choose, smallestFirst, buildPublic, coinHash, txidOf, toSats, publicAddress, privateAddress, mainScript, FEE, MAIN_FEE };
+module.exports = { idOfText, rewardId, plan, linkRisk, choose, smallestFirst, buildPublic, coinHash, txidOf, toSats, publicAddress, privateAddress, mainScript, FEE, MAIN_FEE };

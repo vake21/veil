@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), { bech32m, bech32, base58 } = require('@scure/base');
-const { plan, choose, buildPublic, toSats, publicAddress, privateAddress, mainScript } = require('../src/spend');
+const { plan, linkRisk, choose, buildPublic, toSats, publicAddress, privateAddress, mainScript } = require('../src/spend');
 const PUB = base58.encode(Buffer.alloc(20, 7)), PRIV = bech32m.encode('t-shld', bech32m.toWords(Buffer.alloc(43, 9)), 1000), MAIN = bech32.encode('bc', [0, ...bech32.toWords(Buffer.alloc(20, 3))]);
 const coin = (n, value, x = {}) => ({ key: 'k' + n, op: { Regular: { txid: String(n).repeat(64).slice(0, 64), vout: 0 } }, type: 'Public', value, addr: PUB, ready: true, ...x });
 const data = { coins: [coin(1, 500000), coin(2, 200000), coin(3, 90000, { ready: false }), { key: 'n', type: 'Private', value: 300000, ready: true }] }, go = (kind, a, d = data) => plan(kind, { unit: 'sats', fee: '1000', feeUnit: 'sats', ...a }, d);
@@ -31,4 +31,18 @@ test('a transaction never pays more than planned', () => {
   const t = buildPublic({ coins: [coin(1, 1000)], outputs: [{ address: PUB, content: { Value: 600 } }], fee: 100, changeAddress: PUB }); assert.deepEqual(t.outputs.map((o) => o.content.Value), [600, 300]);
   const bad = (x) => assert.throws(() => buildPublic({ coins: [coin(1, 1000)], outputs: [{ address: PUB, content: { Value: 600 } }], fee: 100, changeAddress: PUB, ...x }));
   bad({ fee: 500 }); bad({ fee: 0 }); bad({ coins: [coin(1, 1000), coin(1, 1000)] }); bad({ coins: [] });
+});
+test('making coins public warns when it could be matched to coins made private', async () => {
+  const now = 1.8e9, day = 86400, E = 1e8, hid = (amount, ago) => ({ type: 'Public → Private', amount, time: ago === null ? null : now - ago * day }), pub = (amount, ago) => ({ type: 'Private → Public', amount, fee: 1000, time: now - ago * day });
+  const risk = (n, txs, avail = E / 2) => linkRisk(n, 1000, avail, txs, now), half = hid(E / 2, 2), max = E / 2 - 1000;
+  assert.match(risk(max, [half]), /You made 0\.5 ECX private on \w+ \d+\..*such as 0\.2 ECX/); assert.match(risk(0.495 * E, [half]), /almost the same/);
+  assert.equal(risk(0.2 * E, [half]), ''); assert.match(risk(0.29998 * E, [half, pub(0.2 * E, 1)]), /Together with.*almost the 0\.5 ECX/); assert.equal(risk(0.29998 * E, [pub(0.2 * E, 3), half]), '', 'earlier than the shield');
+  assert.match(risk(0.2 * E, [hid(E / 2, 0.5)]), /less than a day/); assert.match(risk(0.2 * E, [hid(E / 2, null)]), /less than a day/); assert.match(risk(max, [hid(E / 2, null)]), /almost the same/);
+  assert.equal(risk(max, [hid(E / 2, 31)]), ''); assert.equal(risk(max, []), ''); assert.equal(linkRisk(max, 1000, E, undefined), '');
+  assert.doesNotMatch(risk(1000, [hid(2000, 2)], 2000), /such as/); assert.doesNotMatch(risk(max, [half, hid(0.2 * E, 3)]), /such as 0\.2 /);
+});
+test('the note is on the review only, and only when making coins public', async () => {
+  const { Wallet } = require('../src/wallet'), w = new Wallet({}, {}), t = Math.floor(Date.now() / 1000) - 2 * 86400, s = { ...data, txs: [{ type: 'Public → Private', amount: 300000, time: t }, { type: 'Private', amount: 5, time: t }] }, a = { amount: '299000', unit: 'sats', fee: '1000', feeUnit: 'sats' };
+  w.last = s; assert.deepEqual(w.preview('unshield', a).warnings, []); const p = await w.prepare('unshield', a, async () => s); assert.equal(p.error, ''); assert.equal(p.warnings.length, 1); assert.match(p.warnings[0], /linked to you/); assert.ok(p.id);
+  for (const [kind, x] of [['shield', {}], ['send', { to: PUB }], ['send', { to: PRIV }], ['withdraw', { to: MAIN, coins: ['k1'] }]]) assert.deepEqual((await w.prepare(kind, { ...a, ...x }, async () => s)).warnings, [], kind);
 });
