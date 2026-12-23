@@ -12,7 +12,7 @@ const labels = require('./labels');
 class Store {
   constructor(file) { this.file = file; try { this.data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { this.data = {}; } }
   get(k, d) { return (this.data[k] ??= d); }
-  save() { if (this.instead) return this.instead(); fs.mkdirSync(path.dirname(this.file), { recursive: true }); const tmp = this.file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(this.data), { mode: 0o600 }); fs.renameSync(tmp, this.file); }
+  save() { if (this.instead) return this.instead(); fs.mkdirSync(path.dirname(this.file), { recursive: true }); const tmp = this.file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(this.data), { mode: 0o600 }); fs.renameSync(tmp, this.file); this.after?.(); }
 }
 
 class Wallet {
@@ -108,7 +108,7 @@ class Wallet {
     const locked = listed.filter((u) => taken.has(opKey(u.outpoint))).map((u) => ({ key: opKey(u.outpoint), value: u.output.content.Value, locked: true }));
     const seen = new Set(this.store.get('labelSeen', [])); labels.arrive(this.store.get('labels', {}), view, seen); this.store.data.labelSeen = [...seen];
     this.store.save();
-    return this.last = { ...view, labels: this.store.get('labels', {}), locked, lost: this.store.get('sent', []).filter((s) => (s.lost || s.gone) && !s.hide).length, height: this.chain.length, missing: { count: missing.length, value: missing.reduce((a, u) => a + u.output.content.Value, 0) }, nodeBalance: balance, addressCount: publicAddrs.length };
+    return this.last = { ...view, labels: this.store.get('labels', {}), locked, lost: this.store.get('sent', []).filter((s) => (s.lost || s.gone) && !s.hide).length, height: this.chain.length, missing: { count: missing.length, value: missing.reduce((a, u) => a + u.output.content.Value, 0) }, nodeBalance: balance, addressCount: publicAddrs.length, privateCount: privateAddrs.length };
   }
 
   // The node does not say which transaction a private coin came from. A private coin that no payment explains is change:

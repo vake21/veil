@@ -12,7 +12,7 @@ const SERVERS = [
   { id: 'original', label: 'Original zSide server', addr: '89.167.45.85:4098', builtIn: true },
 ];
 const LOCAL = 'http://127.0.0.1:50051', PUBLIC = 'https://seed.ecash.eu.com/enforcer', ZSIDE = 'http://127.0.0.1:6098', NOWHERE = 'http://127.0.0.1:9';
-const wait = (ms) => new Promise((r) => setTimeout(r, ms)), DATA = 'wallet-data.json', KEYS = 'wallet.mdb/data.mdb', SEED = 'first-start';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), DATA = 'wallet-data.json', KEYS = 'wallet.mdb/data.mdb', SEED = 'first-start', KEPT = 'kept.json';
 const isLocal = (u) => ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
 // The zSide node holds the keys and has no password, so it must be on this computer. An enforcer elsewhere has to use an encrypted address.
 function checkAddresses({ zside, enforcer }) {
@@ -40,20 +40,37 @@ class Session {
   // --- The wallet file ---
   // Only called while the node is stopped or works for another wallet
   unpack() {
-    if (!fs.existsSync(this.work)) { const tmp = this.work + '.new'; fs.rmSync(tmp, { recursive: true, force: true }); writeFiles(tmp, vault.load(this.entry.file, this.key)); fs.renameSync(tmp, this.work); }
-    this.leaving = false; this.store.instead = null; this.store.save(); this.since = 0; this.move = { height: -1, at: 0 };
+    const fresh = !fs.existsSync(this.work); let saved = null; try { saved = vault.load(this.entry.file, this.key); } catch (e) { if (fresh) throw e; }
+    if (fresh) { const tmp = this.work + '.new'; fs.rmSync(tmp, { recursive: true, force: true }); writeFiles(tmp, saved); fs.renameSync(tmp, this.work); }
+    // data.open: this file was saved while the wallet was in use, so its keys folder only knows the blocks up to that height
+    const d = this.store.data; if (fresh && d.open) { d.height = d.open.height; d.mend = true; }
+    d.open = { height: (fresh ? d.height : d.open?.height) || 0 };
+    this.base = saved && (saved[KEYS] || saved[SEED]) ? saved : null; this.kept = null; this.paid = null;
+    this.leaving = false; this.store.instead = null; this.store.after = () => this.keepSoon(); this.store.save(); this.since = 0; this.move = { height: -1, at: 0 };
+  }
+  // While a wallet is in use, its labels, payments and history also go into its encrypted file, so that the unpacked copy
+  // can be thrown away after a crash. The keys folder cannot be copied while the node uses it, so the file keeps the one it had.
+  // A payment is saved at once, before it is sent. Anything else follows within a second.
+  keepSoon() { if ((this.store.data.sent || []).length !== this.paid) return this.keep(); this.keeping ??= setTimeout(() => this.keep(), 1000); }
+  keep() {
+    clearTimeout(this.keeping); this.keeping = null; if (!this.base) return; const data = JSON.stringify(this.store.data); if (data === this.kept) return;
+    const mark = path.join(this.work, KEPT), { file, id } = this.entry;
+    try {
+      if (vault.idOf(file) !== id) throw new Error('Another wallet is in that file now.');
+      vault.save(file, id, this.key, { ...this.base, [DATA]: Buffer.from(data) }); fs.writeFileSync(mark, JSON.stringify({ file, print: vault.print(file) }), { mode: 0o600 }); this.kept = data; this.paid = (this.store.data.sent || []).length;
+    } catch { fs.rmSync(mark, { force: true }); } // without the mark, the unpacked copy is not thrown away
   }
   // Waits for a payment or a look at the wallet to finish, and starts no new look meanwhile
   async idle() { this.leaving = true; while (this.wallet.sending || this.busy || this.looking) await wait(30); }
   detach() { this.attach(NOWHERE); this.wallet.plans.clear(); }
   // Encrypts the wallet into its file, and only then removes the unpacked copy
-  async lockAway() { this.store.save(); vault.save(this.entry.file, this.entry.id, this.key, readFiles(this.work)); this.store.instead = () => this.saveData(); const gone = this.work + '.old'; fs.rmSync(gone, { recursive: true, force: true }); fs.renameSync(this.work, gone); fs.rmSync(gone, { recursive: true, force: true }); }
+  async lockAway() { this.store.after = null; clearTimeout(this.keeping); this.keeping = null; delete this.store.data.open; this.store.save(); vault.save(this.entry.file, this.entry.id, this.key, readFiles(this.work)); this.store.instead = () => this.saveData(); const gone = this.work + '.old'; fs.rmSync(gone, { recursive: true, force: true }); fs.renameSync(this.work, gone); fs.rmSync(gone, { recursive: true, force: true }); }
   // A label typed just before switching tabs
   saveData() { const data = Buffer.from(JSON.stringify(this.store.data)); if (fs.existsSync(this.work)) return fs.writeFileSync(path.join(this.work, DATA), data, { mode: 0o600 }); vault.save(this.entry.file, this.entry.id, this.key, { ...vault.load(this.entry.file, this.key), [DATA]: data }); }
   async changePassword(now, next, again) {
     try { await vault.open(this.entry.file, now); } catch (e) { return { error: e.message }; }
     const error = passwordProblem(next, again); if (error) return { error };
-    const key = await vault.newKey(next); vault.save(this.entry.file, this.entry.id, key, vault.load(this.entry.file, this.key)); this.key = key; return {};
+    const key = await vault.newKey(next); vault.save(this.entry.file, this.entry.id, key, vault.load(this.entry.file, this.key)); this.key = key; if (this.store.after) { this.kept = null; this.keep(); } return {};
   }
 
   // Why this wallet cannot be shown right now, and what to do about it
@@ -90,12 +107,14 @@ class Session {
       if (!this.own) return { ...(await w.snapshot()), syncing: '' };
       let height = await w.node.rpc('getblockcount'); Runner.seedTaken(this.work); e.runner.why = ''; e.runner.fails = 0;
       if (this.store.get('restore', '')) { await this.restore(); height = await w.node.rpc('getblockcount'); }
+      if (this.store.get('mend', false)) { await this.mend(); height = await w.node.rpc('getblockcount'); }
       // After opening, the node still has to read the blocks this wallet has not seen. Until then its numbers are old.
       if (!this.since) { this.since = Date.now(); const behind = Math.max(0, height - this.store.get('height', 0)); this.reading = this.since + (behind ? 300 + 20 * behind : 0); }
       const catching = this.catchingUp(height); w.catchingUp = catching || Date.now() < Math.max(this.reading, this.since) + 3000;
       let s = await w.snapshot(); if (await this.topUp(s)) { s = await w.snapshot(); this.reading = Date.now(); } // a new address is only given out once the reading is done
       const reading = Date.now() < this.reading;
       if (!catching && !reading) this.store.data.height = height;
+      this.store.data.made = [s.addressCount, s.privateCount]; this.store.save();
       if (this.entry.old && !w.catchingUp && s.addrs.length) this.owner.dropOld(this.entry);
       return { ...s, syncing: catching ? `Catching up with zSide: ${height.toLocaleString('en-US')} blocks so far. Your balance may be incomplete until it is done.` : reading ? 'Updating\u2026' : '' };
     } catch (x) {
@@ -109,6 +128,13 @@ class Session {
   async restore() {
     const { rpc } = this.wallet.node; for (let i = 0; ; i++) try { await rpc('get_new_transparent_address'); break; } catch (e) { if (i > 5) throw e; } // answers once the first reading is done
     for (let i = 0; i < 99; i++) await rpc('get_new_transparent_address'); await this.wallet.lookForCoins(20, 5); await this.again(); delete this.store.data.restore; this.store.save();
+  }
+  // After a crash the keys folder is an older one, which does not know the addresses made since. Makes them again, and some more
+  // for any made in the last moment. The same recovery phrase always gives the same addresses in the same order.
+  async mend() {
+    const { rpc } = this.wallet.node, made = this.store.get('made', [0, 0]);
+    for (const [n, list, method] of [[made[0], 'get_transparent_wallet_addresses', 'get_new_transparent_address'], [made[1], 'get_shielded_wallet_addresses', 'get_new_shielded_address']]) for (let i = (await rpc(list)).length; i < n + 20; i++) await rpc(method);
+    await this.again(); delete this.store.data.mend; this.store.save();
   }
   // Restarts the node, which then counts coins on new addresses right away instead of at the next block
   async again() { await this.owner.engine.restart(); for (let i = 0; i < 200; i++) { try { await this.wallet.node.rpc('getblockcount'); await wait(500); return; } catch { await wait(50); } } }
@@ -165,6 +191,17 @@ class Wallets {
     for (const x of fs.existsSync(path.join(home, 'open')) ? fs.readdirSync(path.join(home, 'open')) : []) if (/\.(new|old)$/.test(x)) fs.rmSync(path.join(home, 'open', x), { recursive: true, force: true }); // half done when the app was cut off; the wallet file is whole
     const conn = () => ({ mode: 'bitwindow', ...this.file.get('connection', {}) });
     this.engine = new Engine({ ...options, enforcer: () => this.addresses(conn()).enforcer, peers: () => (options.network === 'regtest' ? ['127.0.0.1:24098'] : [...(conn().mode === 'bitwindow' ? ['127.0.0.1:4098'] : []), ...(this.server().builtIn ? [] : [this.server().addr])]) });
+  }
+  // After a crash: a node may still be running, and the unpacked copy of the wallet in use is still there. It is removed as long as
+  // the wallet file is exactly the one that was last saved from it. Otherwise it stays, and is used when the wallet is opened.
+  async cleanUp() {
+    const dir = path.join(this.options.home, 'open'), left = fs.existsSync(dir) ? fs.readdirSync(dir).filter((id) => fs.existsSync(path.join(dir, id, KEPT))) : []; if (!left.length) return;
+    await Runner.clearLeftover(this.options.home);
+    for (const id of left) try {
+      const work = path.join(dir, id), m = JSON.parse(fs.readFileSync(path.join(work, KEPT), 'utf8')), file = this.list.find((w) => w.id === id)?.file || m.file;
+      if (vault.idOf(file) !== id || vault.print(file) !== m.print) continue;
+      fs.renameSync(work, work + '.old'); fs.rmSync(work + '.old', { recursive: true, force: true });
+    } catch { /* it stays */ }
   }
   server() { const id = this.file.get('connection', {}).server; return SERVERS.find((s) => s.id === id) || SERVERS[0]; }
   addresses(c) { return c.mode === 'own' ? c : { zside: ZSIDE, enforcer: c.mode === 'public' ? this.options.publicServer || PUBLIC : this.options.enforcer || LOCAL }; }

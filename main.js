@@ -86,9 +86,10 @@ function addView(id) { const v = new WebContentsView({ webPreferences: prefs('pr
 if (app.isPackaged) { const home = app.getPath('home'), lib = path.dirname(app.getPath('userData')); try { require('./src/migrate').migrate({ oldData: path.join(lib, 'zSide Wallet'), newData: app.getPath('userData'), oldWallets: path.join(home, 'zSide Wallets'), newWallets: path.join(home, 'Veil Wallets') }); } catch (e) { console.error('Could not move the zSide Wallet folders: ' + e.message); } }
 
 if (!app.requestSingleInstanceLock()) app.quit();
-else app.whenReady().then(() => {
+else app.whenReady().then(async () => {
   const userData = app.getPath('userData');
   wallets = new Wallets({ home: userData, folder: app.isPackaged ? path.join(app.getPath('home'), 'Veil Wallets') : path.join(userData, 'Veil Wallets'), network: NETWORK, binary: app.isPackaged ? path.join(process.resourcesPath, 'thunder-orchard') : path.join(__dirname, 'build', 'thunder-orchard'), publicServer: NETWORK === 'regtest' ? process.env.ZSIDE_PUBLIC : '', onLive: (id) => views.get(id)?.webContents.send('wake'), enforcer: (NETWORK === 'regtest' && process.env.ZSIDE_ENFORCER) || 'http://127.0.0.1:50051' });
+  await wallets.cleanUp();
   for (const [name, fn] of Object.entries(pages)) ipcMain.handle(name, (e, ...args) => { const id = [...views].find(([, v]) => v.webContents.mainFrame === e.senderFrame)?.[0], s = id && wallets.sessions.get(id); if (!s) throw new Error('Refused'); return fn(s, ...args); });
   for (const [name, fn] of Object.entries(shell)) ipcMain.handle('shell:' + name, (e, ...args) => { if (e.senderFrame !== win.webContents.mainFrame) throw new Error('Refused'); return fn(...args); });
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { label: 'File', submenu: [{ label: 'New Wallet', accelerator: 'CmdOrCtrl+N', click: () => go('new') }, { label: 'Open Wallet\u2026', accelerator: 'CmdOrCtrl+O', click: () => openFile() }, { label: 'Restore Wallet', click: () => go('restore') }, { type: 'separator' }, { label: 'Close Wallet', accelerator: 'CmdOrCtrl+W', click: async () => { if (active === null || page) return; shell.close(active); } }] }, { role: 'editMenu' }, { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] }, { role: 'windowMenu' }]));

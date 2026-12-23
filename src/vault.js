@@ -1,7 +1,7 @@
 // A wallet file: everything that belongs to one wallet (its keys, labels and history), encrypted with its password.
 // Layout: one line of JSON with the settings, then the AES-256-GCM encrypted, compressed contents.
 'use strict';
-const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), { scrypt, randomBytes, createCipheriv, createDecipheriv } = require('node:crypto');
+const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), { scrypt, createHash, randomBytes, createCipheriv, createDecipheriv } = require('node:crypto');
 const EXT = '.zside', argon2 = require('./argon2');
 // Argon2id with the settings Sparrow Wallet uses: 256 MB of memory, 10 passes, 4 lanes. Files from version 0.4.1 and before used scrypt.
 const KDF = { name: 'argon2id', memory: 256 * 1024, passes: 10, lanes: 4 };
@@ -27,6 +27,8 @@ function read(file) {
 function decrypt({ head, line, body }, secret) { const d = createDecipheriv('aes-256-gcm', secret, Buffer.from(head.iv, 'hex')); d.setAAD(line); d.setAuthTag(body.subarray(-16)); return unpack(Buffer.concat([d.update(body.subarray(0, -16)), d.final()])); }
 
 const idOf = (file) => read(file).head.id;
+// Tells whether a file is still exactly the one that was saved, without its password
+const print = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 async function open(file, password) {
   const r = read(file), key = { kdf: r.head.kdf, secret: await derive(password, r.head.kdf) };
   try { return { id: r.head.id, key, files: decrypt(r, key.secret) }; } catch { throw new Error('That password is not right.'); }
@@ -41,4 +43,4 @@ function save(file, id, key, files) {
   const back = decrypt(read(tmp), key.secret); for (const n of Object.keys(files)) if (!back[n]?.equals(files[n])) throw new Error('The wallet file could not be saved correctly.');
   fs.renameSync(tmp, file);
 }
-module.exports = { EXT, newKey, outdated, open, load, save, idOf };
+module.exports = { EXT, newKey, outdated, open, load, save, idOf, print };
