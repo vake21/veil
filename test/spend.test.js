@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), { bech32m, bech32, base58 } = require('@scure/base');
-const { plan, linkRisk, choose, buildPublic, toSats, publicAddress, privateAddress, mainScript } = require('../src/spend');
-const PUB = base58.encode(Buffer.alloc(20, 7)), PRIV = bech32m.encode('t-shld', bech32m.toWords(Buffer.alloc(43, 9)), 1000), MAIN = bech32.encode('bc', [0, ...bech32.toWords(Buffer.alloc(20, 3))]);
+const { plan, linkRisk, choose, buildPublic, toSats, publicAddress, privateAddress, newSpelling, oldSpelling, mainScript } = require('../src/spend');
+const PUB = base58.encode(Buffer.alloc(20, 7)), PRIV = bech32m.encode('shld', bech32m.toWords(Buffer.alloc(43, 9)), 1000), MAIN = bech32.encode('bc', [0, ...bech32.toWords(Buffer.alloc(20, 3))]);
 const coin = (n, value, x = {}) => ({ key: 'k' + n, op: { Regular: { txid: String(n).repeat(64).slice(0, 64), vout: 0 } }, type: 'Public', value, addr: PUB, ready: true, ...x });
 const data = { coins: [coin(1, 500000), coin(2, 200000), coin(3, 90000, { ready: false }), { key: 'n', type: 'Private', value: 300000, ready: true }] }, go = (kind, a, d = data) => plan(kind, { unit: 'sats', fee: '1000', feeUnit: 'sats', ...a }, d);
 test('amounts are read exactly, never rounded', () => {
@@ -12,6 +12,15 @@ test('addresses with mistakes are refused', () => {
   assert.equal(publicAddress(PUB), PUB); assert.equal(publicAddress(PUB + '1'), null); assert.equal(privateAddress(PRIV), PRIV); assert.equal(privateAddress(PRIV.slice(0, -1) + (PRIV.endsWith('q') ? 'p' : 'q')), null);
   assert.ok(mainScript(MAIN)); assert.equal(mainScript(MAIN.slice(0, -1) + (MAIN.endsWith('q') ? 'p' : 'q')), null); assert.equal(mainScript(PUB), null); assert.equal(mainScript(bech32.encode('tb', [0, ...bech32.toWords(Buffer.alloc(20, 3))])), null);
   assert.ok(mainScript('1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2')); assert.match(go('send', { to: MAIN, amount: '1000' }).error, /eCash address/); assert.match(go('send', { to: 's98_' + PUB + '_000000', amount: '1000' }).error, /not a valid/);
+});
+test('private addresses are taken in the new spelling (shld1) and the old one (t-shld1)', () => {
+  const words = bech32m.toWords(Buffer.alloc(43, 9)), OLD = bech32m.encode('t-shld', words, 1000);
+  assert.match(PRIV, /^shld1/); assert.match(OLD, /^t-shld1/);
+  for (const a of [PRIV, OLD, OLD.toUpperCase()]) { const p = go('send', { to: ' ' + a + ' ', amount: '1000' }); assert.equal(p.error, ''); assert.equal(p.to, PRIV); assert.equal(p.usesPrivate, true); assert.equal(p.fee, 1000); }
+  assert.equal(oldSpelling(PRIV), OLD); assert.equal(oldSpelling(OLD), OLD); assert.equal(newSpelling(OLD), PRIV); assert.equal(newSpelling(PRIV), PRIV); assert.equal(newSpelling(PUB), PUB);
+  const off = (a) => a.slice(0, -1) + (a.endsWith('q') ? 'p' : 'q');
+  for (const a of [off(PRIV), off(OLD), 't-' + PRIV, OLD.slice(2), bech32m.encode('shld', bech32m.toWords(Buffer.alloc(42, 9)), 1000)]) assert.match(go('send', { to: a, amount: '1000' }).error, /mistake/);
+  assert.equal(privateAddress(bech32m.encode('zs', words, 1000)), null);
 });
 test('plans add up and use only coins that are ready', () => {
   const p = go('send', { to: PUB, amount: '90000' }); assert.equal(p.error, ''); assert.deepEqual(p.coins.map((c) => c.key), ['k2']); assert.equal(p.change, 109000);

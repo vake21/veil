@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, WebContentsView, ipcMain, dialog, Menu, clipboard, shell: finder } = require('electron');
 const fs = require('node:fs'), path = require('node:path');
-const { connect } = require('./src/node'), { Wallets, status, say, checkAddresses } = require('./src/wallets'), phrase = require('./src/phrase'), labels = require('./src/labels');
+const { connect } = require('./src/node'), { Wallets, status, say, checkAddresses } = require('./src/wallets'), phrase = require('./src/phrase'), labels = require('./src/labels'), { newSpelling } = require('./src/spend');
 
 // 'regtest' is a private practice chain with fake coins, for testing only
 const NETWORK = !app.isPackaged && process.env.ZSIDE_NET === 'regtest' ? 'regtest' : 'mainnet', TABS = 52;
@@ -16,7 +16,7 @@ const pages = {
   status: (s) => status(s.wallet.node),
   labels: (s) => s.store.get('labels', {}),
   setLabel: (s, key, text, carry) => { if (typeof key !== 'string' || typeof text !== 'string' || !/^(tx|coin|addr):/.test(key)) return; const l = labels.set(s.store.get('labels', {}), carry === true ? s.wallet?.last : null, key, text); s.store.save(); return l; },
-  newAddress: (s, priv) => s.wallet.node.rpc(priv ? 'get_new_shielded_address' : 'get_new_transparent_address'),
+  newAddress: (s, priv) => s.wallet.node.rpc(priv ? 'get_new_shielded_address' : 'get_new_transparent_address').then(newSpelling),
   depositAddress: (s, addr) => s.wallet.node.rpc('format_deposit_address', addr),
   preview: (s, kind, args) => s.wallet.preview(kind, args),
   prepare: async (s, kind, args) => { if (!s.active) return { error: 'This wallet is still updating. Try again in a moment.' }; try { return await s.wallet.prepare(kind, args, () => s.snapshot()); } catch (e) { return { error: say(e) === 'not running' ? 'Your zSide node is not running.' : say(e) }; } },
@@ -37,7 +37,7 @@ const pages = {
   exportLabels: async (s) => { const r = await dialog.showSaveDialog(win, { defaultPath: s.entry.name.replace(/[/:\\]/g, '-') + ' labels.json' }); if (r.canceled) return ''; fs.writeFileSync(r.filePath, JSON.stringify(s.store.get('labels', {}), null, 2)); return 'Labels saved.'; },
   importLabels: async (s) => {
     const r = await dialog.showOpenDialog(win, { filters: [{ name: 'Labels', extensions: ['json'] }], properties: ['openFile'] }); if (r.canceled) return '';
-    try { const l = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')), ok = Object.entries(l).filter(([k, v]) => /^(tx|coin|addr):/.test(k) && typeof v === 'string'); if (!ok.length) return 'That file has no labels in it.'; Object.assign(s.store.get('labels', {}), Object.fromEntries(ok)); s.store.save(); return ok.length + ' labels added.'; } catch { return 'That file could not be read.'; }
+    try { const l = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')), ok = Object.entries(l).filter(([k, v]) => /^(tx|coin|addr):/.test(k) && typeof v === 'string'); if (!ok.length) return 'That file has no labels in it.'; Object.assign(s.store.get('labels', {}), labels.respell(Object.fromEntries(ok))); s.store.save(); return ok.length + ' labels added.'; } catch { return 'That file could not be read.'; }
   },
 };
 // What the tab bar and the pages around the wallets can ask for

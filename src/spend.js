@@ -22,8 +22,13 @@ function publicAddress(text) {
   if (d) { if (sha(d[1]).toString('hex').slice(0, 6) !== d[3]) return null; t = d[2]; }
   try { const b = base58.decode(t); return b.length === 20 ? t : null; } catch { return null; }
 }
-const isPrivate = (text) => /^t-shld/i.test(text);
-function privateAddress(text) { try { const { prefix, words } = bech32m.decode(text, 1000); return prefix === 't-shld' && bech32m.fromWords(words).length === 43 ? text : null; } catch { return null; } }
+// Private addresses start with shld1. Before zSide 0.19.4 the same addresses started with t-shld1, which stays valid.
+// Veil keeps and compares every private address in the new spelling. (Not /i for shld: "shLd" could begin a public address.)
+const isPrivate = (text) => /^(?:t-shld|T-SHLD|shld)/.test(text);
+function privateAddress(text) { try { const { prefix, words } = bech32m.decode(text, 1000); return (prefix === 'shld' || prefix === 't-shld') && bech32m.fromWords(words).length === 43 ? bech32m.encode('shld', words, 1000) : null; } catch { return null; } }
+const newSpelling = (text) => (/^t-shld1/.test(text) && privateAddress(text)) || text;
+// Nodes before 0.19.4, such as the one in an older BitWindow, only know the old spelling; newer ones take both
+const oldSpelling = (text) => bech32m.encode('t-shld', bech32m.decode(text, 1000).words, 1000);
 
 // The script an eCash address stands for, or null if the address is not valid
 function mainScript(text, network = 'mainnet') {
@@ -106,7 +111,7 @@ function plan(kind, a, data, network = 'mainnet') {
   if (kind === 'send' || kind === 'withdraw') {
     if (!to) return fail(kind === 'send' ? 'Enter an address.' : 'Enter your eCash address.');
     if (kind === 'withdraw') { if (!mainScript(to, network)) return fail('That is not a valid eCash address.'); }
-    else if (toPrivate) { if (!privateAddress(to)) return fail('That private address has a mistake in it. Copy it again.'); if (picked) return fail('You picked public coins, which can only pay a public address. Change the address, or let the wallet choose.'); }
+    else if (toPrivate) { const p = privateAddress(to); if (!p) return fail('That private address has a mistake in it. Copy it again.'); if (picked) return fail('You picked public coins, which can only pay a public address. Change the address, or let the wallet choose.'); r.to = p; }
     else { const p = publicAddress(to); if (!p) return fail(mainScript(to, network) ? 'That is an eCash address, not a zSide address. Use Withdraw to send coins to eCash.' : 'That is not a valid zSide address.'); r.to = p; }
   }
   if (fee === null || fee < 1) return fail('Enter a fee.');
@@ -150,4 +155,4 @@ const rewardId = (h) => Buffer.from(blake3(Buffer.concat([hex(h.merkle_root), fl
 
 const idOfText = (t) => Buffer.from(blake3(Buffer.from(t))).toString('hex').slice(0, 40);
 
-module.exports = { idOfText, rewardId, plan, linkRisk, choose, smallestFirst, buildPublic, coinHash, txidOf, toSats, publicAddress, privateAddress, mainScript, FEE, MAIN_FEE };
+module.exports = { idOfText, rewardId, plan, linkRisk, choose, smallestFirst, buildPublic, coinHash, txidOf, toSats, publicAddress, privateAddress, newSpelling, oldSpelling, mainScript, FEE, MAIN_FEE };

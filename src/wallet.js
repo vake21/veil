@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { build, txidsOf, opKey, opTxid, opType, inputOp } = require('./history');
-const { plan, linkRisk, buildPublic, txidOf, rewardId, idOfText } = require('./spend');
+const { plan, linkRisk, newSpelling, oldSpelling, buildPublic, txidOf, rewardId, idOfText } = require('./spend');
 
 const DEPOSIT_WAIT = 50, REWARD_WAIT = 50, PRIVATE_WAIT = 3; // blocks before a coin can be spent, as the zSide node counts them
 
@@ -63,9 +63,11 @@ class Wallet {
   async snapshot() {
     const { rpc } = this.node;
     await this.syncBlocks();
-    const [publicAddrs, privateAddrs, notes, balance, listed, unconfirmedUtxos, unconfirmedStxos] = await Promise.all(['get_transparent_wallet_addresses', 'get_shielded_wallet_addresses', 'get_wallet_orchard_notes', 'balance', 'get_wallet_utxos', 'get_wallet_utxos_unconfirmed', 'get_wallet_stxos_unconfirmed'].map((m) => rpc(m)));
+    labels.respell(this.store.get('labels', {})); for (const s of this.store.get('sent', [])) if (s.to) s.to = newSpelling(s.to);
+    const [publicAddrs, privateList, noteList, balance, listed, unconfirmedUtxos, unconfirmedStxos] = await Promise.all(['get_transparent_wallet_addresses', 'get_shielded_wallet_addresses', 'get_wallet_orchard_notes', 'balance', 'get_wallet_utxos', 'get_wallet_utxos_unconfirmed', 'get_wallet_stxos_unconfirmed'].map((m) => rpc(m)));
     const [utxos, stxos] = await Promise.all([rpc('get_utxos', publicAddrs), rpc('get_stxos', publicAddrs)]);
 
+    const privateAddrs = privateList.map(newSpelling), notes = noteList.map((n) => ({ ...n, recipient: newSpelling(n.recipient) }));
     const sent = await this.sentPayments();
     // The node does not know that coins in a payment built by this app are taken until it is in a block, so note that here
     const waiting = sent.filter((s) => s.tx && s.height === null), taken = new Map();
@@ -195,7 +197,7 @@ class Wallet {
     const note = (s) => { list.push({ time, amount: p.amount, fee: p.fee, to: p.to, ...s }); if (p.label) this.store.get('labels', {})['tx:' + s.txid] = p.label; this.store.save(); };
     try {
       if (p.usesPrivate || p.kind === 'shield') {
-        const [method, params, kind] = p.kind === 'send' ? ['create_shielded_transfer', [p.to, p.amount, p.fee], 'private'] : [p.kind === 'shield' ? 'create_shield' : 'create_unshield', [p.amount, p.fee], p.kind];
+        const [method, params, kind] = p.kind === 'send' ? ['create_shielded_transfer', [oldSpelling(p.to), p.amount, p.fee], 'private'] : [p.kind === 'shield' ? 'create_shield' : 'create_unshield', [p.amount, p.fee], p.kind];
         const txid = await spend(method, ...params); note({ txid, kind }); return { txid };
       }
       const changeAddress = p.change ? await rpc('get_new_transparent_address') : null;

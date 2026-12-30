@@ -1,4 +1,4 @@
-const test = require('node:test'), assert = require('node:assert'), { set, arrive } = require('../src/labels');
+const test = require('node:test'), assert = require('node:assert'), { set, arrive, respell } = require('../src/labels');
 // one payment received at A, one payment sent from it with change to C, and a private coin that arrived
 const view = () => ({
   addrs: [{ addr: 'A' }, { addr: 'C' }, { addr: 'U' }],
@@ -36,4 +36,11 @@ test('new transactions take the label of the address they paid, or pass on the o
   assert.equal(arrive(l, v, seen), true); assert.equal(l['tx:t0'], 'Shop'); assert.equal(l['coin:k1'], 'Rent (change)');
   delete l['tx:t0']; assert.equal(arrive(l, v, seen), false); assert.equal(l['tx:t0'], undefined, 'a label someone cleared stays cleared');
   v.txs.push({ i: 3, id: 't3', wait: true, outs: [{ mine: true, addr: 'A' }] }); arrive(l, v, seen); assert.equal(l['tx:t3'], undefined, 'waits until it is in a block');
+});
+
+test('labels of private addresses move to the new spelling, without losing any', () => {
+  const { bech32m } = require('@scure/base'), at = (n, p) => 'addr:' + bech32m.encode(p, bech32m.toWords(Buffer.alloc(43, n)), 1000);
+  const l = { [at(1, 't-shld')]: 'Savings', [at(2, 't-shld')]: 'Old', [at(2, 'shld')]: 'New', 'addr:t-shld1bad': 'Kept', 'addr:A': 'Shop', 'tx:t1': 'Rent' };
+  const want = { [at(1, 'shld')]: 'Savings', [at(2, 'shld')]: 'New', 'addr:t-shld1bad': 'Kept', 'addr:A': 'Shop', 'tx:t1': 'Rent' };
+  assert.deepEqual(respell(l), want); assert.deepEqual(respell(l), want, 'doing it again changes nothing');
 });

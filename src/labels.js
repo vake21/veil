@@ -6,6 +6,7 @@
 // - a new transaction takes the label of the address it paid, or passes on the label it was sent with
 // Only empty labels, or ones made this way, are ever filled in; a label someone typed is never replaced.
 
+const { newSpelling } = require('./spend');
 const auto = (t) => / \((received|change)\)$/.test(t);
 
 function fromTx(labels, view, row, text) {
@@ -56,4 +57,14 @@ function arrive(labels, view, seen) {
   return changed;
 }
 
-module.exports = { set, arrive };
+// Labels of private addresses saved under the old spelling (t-shld1) move to the new one (shld1)
+function respell(labels) {
+  for (const k of Object.keys(labels)) if (k.startsWith('addr:t-shld1')) {
+    const to = 'addr:' + newSpelling(k.slice(5)); if (to === k) continue;
+    if (!labels[to]) labels[to] = labels[k];
+    delete labels[k];
+  }
+  return labels;
+}
+
+module.exports = { set, arrive, respell };
