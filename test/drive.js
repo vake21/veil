@@ -17,7 +17,7 @@ module.exports = ({ win: host, app, views }) => {
       log.push('label kept, focus kept: ' + await js(`document.querySelector('tbody input').value === 'Test label' && document.activeElement === document.querySelector('tbody input')`));
       await js(`document.querySelector('tbody tr input').click()`); log.push('label click stays on list: ' + await js(`state.view === 'txs'`));
       const n = await js('data.txs.length'); for (let i = 0; i < n; i++) { await js(`document.querySelectorAll('tbody tr')[${i}].click()`); if (!(await js(`state.view === 'tx'`))) log.push('row ' + i + ' did not open'); if (i < 4) await shot('tx' + i); await click('Back to Transactions'); }
-      await js(`document.querySelectorAll('thead button')[3].click()`); log.push('sort by value: ' + await js(`JSON.stringify(state.sort.txs)`));
+      await js(`document.querySelectorAll('thead button')[3].click()`); log.push('sort by value: ' + await js(`JSON.stringify([state.sort.priv, state.sort.pub])`));
       for (const [b, f] of [['UTXOs', 'utxos'], ['Addresses', 'addresses'], ['Receive', 'receive'], ['Deposit / Withdraw', 'deposit'], ['Send', 'send'], ['Privacy', 'privacy'], ['Settings', 'settings']]) { await click(b); await wait(500); await shot(f); }
       await click('My own node'); await shot('own'); await click('Public server'); await shot('public'); await click('BitWindow');
       log.push('sideways scroll: ' + await js('document.documentElement.scrollWidth > innerWidth'));

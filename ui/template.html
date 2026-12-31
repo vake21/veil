@@ -29,25 +29,29 @@
 </div>
 <div style="flex: 1 1 420px; min-width: 0"><svg viewBox="0 0 600 176" fill="none" role="img" aria-label="Balance over time" style="width: 100%; display: block"><g stroke="#4a4a4a" stroke-dasharray="5 4"><path d="{{bc.grid}}"></path></g><path d="M44 8V148H590" stroke="#a3a3a3" stroke-width="1.5"></path><sc-for list="{{bc.ticks}}" as="k"><text x="36" y="{{k.y}}" text-anchor="end" fill="#e0e0e0" font-size="13">{{k.t}}</text></sc-for><path d="{{bc.line}}" stroke="#e8a84a" stroke-width="2"></path><text x="50" y="170" fill="#e0e0e0" font-size="13">{{bc.from}}</text><text x="590" y="170" text-anchor="end" fill="#e0e0e0" font-size="13">{{bc.to}}</text></svg></div>
 </section>
-<div style="overflow-x: auto; background: #1d1d1d; border: 1px solid #3a3a3a; border-radius: 8px; min-height: 420px">
-<table class="t" style="width: 100%; min-width: 900px">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<sc-for list="{{lists}}" as="g"><section aria-label="{{g.name}}" style="flex: 1 1 500px; min-width: 0; display: flex; flex-direction: column; background: #1d1d1d; border: 1px solid #3a3a3a; border-radius: 8px; min-height: 260px; overflow: hidden">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 14px 6px"><h2 style="margin: 0; font-size: 18px; color: {{g.color}}">{{g.title}}</h2><span style="font-variant-numeric: tabular-nums; white-space: nowrap">{{g.bal}} ECX</span></div>
+<div style="overflow-x: auto">
+<table class="t" style="width: 100%; min-width: 500px; table-layout: fixed">
 <thead><tr>
-<th scope="col" aria-sort="{{ts.date.aria}}" style="width: 18%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{ts.date.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Date<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{ts.date.arrow}}</span></button></th>
-<th scope="col" aria-sort="{{ts.type.aria}}" style="width: 18%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{ts.type.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Type<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{ts.type.arrow}}</span></button></th>
-<th scope="col" aria-sort="{{ts.label.aria}}" style="width: 30%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{ts.label.sort}}" style="width: 100%; min-height: 44px; padding: 0 23px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Label<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{ts.label.arrow}}</span></button></th>
-<th scope="col" aria-sort="{{ts.value.aria}}" style="width: 17%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{ts.value.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-end">Value<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{ts.value.arrow}}</span></button></th>
-<th scope="col" aria-sort="{{ts.bal.aria}}" style="width: 17%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{ts.bal.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-end">Balance<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{ts.bal.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{g.h.date.aria}}" style="width: 154px; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{g.h.date.sort}}" style="width: 100%; min-height: 44px; padding: 0 10px 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Date<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{g.h.date.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{g.h.kind.aria}}" style="width: 126px; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{g.h.kind.sort}}" style="width: 100%; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Type<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{g.h.kind.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{g.h.label.aria}}" style="padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{g.h.label.sort}}" style="width: 100%; min-height: 44px; padding: 0 19px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Label<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{g.h.label.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{g.h.value.aria}}" style="width: 122px; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{g.h.value.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px 0 10px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-end">Value<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{g.h.value.arrow}}</span></button></th>
 </tr></thead>
 <tbody>
-<sc-for list="{{txs}}" as="t"><tr onClick="{{t.open}}">
-<td style="padding: 4px 14px; height: 40px; "><button style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums">{{t.dateText}}</button></td>
-<td style="padding: 4px 14px; height: 40px; white-space: nowrap"><sc-for list="{{t.typeParts}}" as="p"><span style="color: {{p.color}}">{{p.text}}</span></sc-for></td>
-<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="{{t.title}}" title="Click to add a label" value="{{t.label}}" onChange="{{t.setLabel}}" onCommit="{{t.carry}}" onClick="{{stop}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
-<td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: {{t.color}}">{{t.valueText}}</td>
-<td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{t.balText}}</td>
+<sc-for list="{{g.rows}}" as="t"><tr onClick="{{t.open}}">
+<td style="padding: 4px 10px 4px 14px; height: 40px"><button style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums">{{t.dateText}}</button></td>
+<td style="padding: 4px 10px; height: 40px; white-space: nowrap; color: {{t.kindColor}}">{{t.kind}}</td>
+<td style="padding: 4px 10px; height: 40px"><input class="lb" aria-label="Label" placeholder="Add a label" title="Click to add a label" value="{{t.label}}" onChange="{{t.setLabel}}" onCommit="{{t.carry}}" onClick="{{stop}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
+<td style="padding: 4px 14px 4px 10px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: {{t.color}}">{{t.valueText}}</td>
 </tr></sc-for>
 </tbody>
 </table>
+</div>
+<sc-if value="{{g.none}}"><p style="margin: 0; padding: 18px 14px; color: #b5b5b5">{{g.none}}</p></sc-if>
+</section></sc-for>
 </div>
 </div>
 </sc-if>
@@ -107,6 +111,7 @@
 <div style="flex: 1 1 200px; background: #1d1d1d; border-radius: 14px; padding: 18px 20px"><div style="color: #b5b5b5">Amount</div><div style="font-size: 24px; font-weight: 700">{{tx.amount}}</div></div>
 <div style="flex: 1 1 200px; background: #1d1d1d; border-radius: 14px; padding: 18px 20px"><div style="color: #b5b5b5">Fee</div><div style="font-size: 24px; font-weight: 700">{{tx.fee}}</div><div style="color: #b5b5b5; font-size: 14px">{{tx.feeNote}}</div></div>
 <div style="flex: 1 1 200px; background: #1d1d1d; border-radius: 14px; padding: 18px 20px"><div style="color: #b5b5b5">{{tx.chain}} block</div><div style="font-size: 24px; font-weight: 700">{{tx.block}}</div></div>
+<div style="flex: 1 1 200px; background: #1d1d1d; border-radius: 14px; padding: 18px 20px"><div style="color: #b5b5b5">Total balance afterwards</div><div style="font-size: 24px; font-weight: 700">{{tx.bal}}</div></div>
 </section>
 <section style="background: #1d1d1d; border-radius: 14px; padding: 20px; overflow-x: auto">
 <div style="min-width: 880px">
