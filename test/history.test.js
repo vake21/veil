@@ -47,3 +47,16 @@ test('a private coin sent by someone else gets the date its arrival was noticed'
   b.privateEvents.push({ id: 2, delta: 5000, height: 8, time: 1700000600 }); b.notes.push({ nullifier: '0xn2', recipient: b.privateAddrs[0], value_sats: 5000 });
   assert.ok(build(b).coins.filter((x) => x.type === 'Private').every((x) => x.time === null), 'two arrivals of the same amount cannot be told apart');
 });
+test('transactions and coins keep their places, whatever order the node lists them in', () => {
+  const mix = (xs) => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const make = () => {
+    const b = base(); // plus three payments received in one block, two made here in that same block, two still waiting, and private coins of equal size
+    for (const [id, v] of [['r1', 11], ['r2', 12], ['r3', 13]]) { b.utxos.push({ outpoint: reg(id, 0), output: out('x', v) }); b.txs[id] = { height: 6, time: 600, tx: tx([], [out('x', v)], v) }; }
+    for (const [id, h] of [['w1', null], ['w2', null]]) { b.txs[id] = { height: h, time: null, tx: tx([reg('zz', 0)], [out('y', 7)]) }; (b.unconfirmedUtxos ??= []).push({ outpoint: reg(id, 0), output: out('y', 7) }); }
+    b.sent = ['z-first', 'a-second'].map((txid) => ({ txid, kind: 'private', to: 'zz', amount: 20, fee: 10, height: 6, time: 600 })); b.notes = [170, 170].map((value_sats, n) => ({ nullifier: 'n' + n, recipient: 'p', value_sats }));
+    for (const k of ['utxos', 'stxos', 'unconfirmedUtxos', 'notes']) b[k] = mix(b[k]); b.txs = Object.fromEntries(mix(Object.entries(b.txs))); return b;
+  };
+  const see = () => { const v = build(make()); return JSON.stringify([v.txs.map((t) => [t.id, t.bal, t.i]), v.coins.map((c) => c.key), v.addrs]); }, first = see();
+  for (let i = 0; i < 200; i++) assert.equal(see(), first);
+  const ids = build(make()).txs.map((t) => t.id); assert.ok(ids.indexOf('z-first') < ids.indexOf('a-second'), 'payments made here stay in the order they were made'); assert.ok(ids.indexOf('r3') < ids.indexOf('z-first')); assert.deepEqual(ids.slice(-2), ['w1', 'w2']);
+});

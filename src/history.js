@@ -35,17 +35,20 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
   unconfirmedUtxos.forEach((u) => add(u.outpoint, u.output, { wait: true }));
   unconfirmedStxos.forEach((s) => add(s.output.outpoint || s.outpoint, s.output.output, { spent: true }));
 
+  // The node lists coins in a different order every time. Everything below follows these two fixed orders instead, so rows never swap.
+  const by = (f) => (a, b) => (f(a) < f(b) ? -1 : f(a) > f(b) ? 1 : 0), owned = [...outs.values()].sort(by((o) => o.key)), secret = [...notes].sort(by((n) => n.nullifier));
+  const turn = new Map(sent.map((s, n) => [s.txid, n])); // payments made here, in the order they were made
   const rows = [], Pub = 'Public', Priv = 'Private';
   const side = (kind, type, addr, sats, isMine) => ({ kind, type, addr, sats, mine: !!isMine });
   const single = (op, out, info, title, from, note) => ({ id: opTxid(op), time: info?.time ?? null, height: info?.height ?? null, type: Pub, title, amount: valueOf(out), value: valueOf(out), fee: null, ins: [from], outs: [side('You (public)', Pub, out.address, valueOf(out), true)], note });
-  for (const o of outs.values()) {
+  for (const o of owned) {
     const t = opType(o.op);
     if (t === 'Deposit') rows.push({ ...single(o.op, o.out, deposits[opTxid(o.op)], 'Deposit from eCash', side('eCash deposit', 'eCash', 'From an eCash wallet', valueOf(o.out)), 'Deposits always arrive as public coins. The fee was paid on eCash.'), type: 'Deposit', block: deposits[opTxid(o.op)]?.height, chain: 'eCash' });
     else if (t === 'Coinbase') rows.push({ ...single(o.op, o.out, coinbases[opTxid(o.op)], 'Block reward', side('Block reward', 'eCash', 'Fees from the zSide block you mined', valueOf(o.out)), 'You mined this zSide block, so its fees were paid to you.'), block: coinbases[opTxid(o.op)]?.height });
     else if (t !== 'Regular') rows.push({ ...single(o.op, o.out, null, 'Withdrawal returned', side('Returned withdrawal', 'eCash', 'The withdrawal did not go through', valueOf(o.out)), 'Miners did not approve this withdrawal, so the coins came back as public coins.'), type: 'Withdrawal' });
   }
 
-  const regular = Object.entries(txs).map(([id, t]) => ({ id, ...t })).sort((a, b) => (a.height ?? Infinity) - (b.height ?? Infinity));
+  const regular = Object.entries(txs).map(([id, t]) => ({ id, ...t })).sort((a, b) => (a.height ?? 1e12) - (b.height ?? 1e12) || by((r) => r.id)(a, b));
   let book = 0;
   for (const { id, tx, height, time } of regular) {
     const ins = tx.inputs.map((i) => { const k = opKey(inputOp(i)), m = outs.get(k), p = m ? m.out : parents[k]; return { mine: !!(p && own.has(p.address)), out: p }; });
@@ -84,14 +87,14 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
   }
 
   const last = Number.MAX_SAFE_INTEGER;
-  rows.sort((a, b) => (a.height === null && a.time === null ? last : a.time ?? 0) - (b.height === null && b.time === null ? last : b.time ?? 0) || (a.value < 0) - (b.value < 0));
+  rows.sort((a, b) => (a.height === null && a.time === null ? last : a.time ?? 0) - (b.height === null && b.time === null ? last : b.time ?? 0) || (a.value < 0) - (b.value < 0) || (turn.get(a.id) ?? -1) - (turn.get(b.id) ?? -1) || by((r) => r.id)(a, b));
   let run = 0; rows.forEach((r, i) => { r.i = i; r.bal = run += r.value; r.wait ||= r.time === null && r.height === null && !!txs[r.id]; });
   const at = new Map(rows.map((r) => [r.id, r]));
 
-  const coins = [...outs.values()].filter((o) => !o.spent && !withdrawal(o.out)).map((o) => { const t = at.get(opTxid(o.op)); return { key: o.key, op: o.op, type: Pub, value: valueOf(o.out), addr: o.out.address, output: opTxid(o.op) + ':' + opVout(o.op), tx: t?.i ?? null, time: t?.time ?? null, wait: !!o.wait, change: !!t?.change?.has(opVout(o.op)) }; });
+  const coins = owned.filter((o) => !o.spent && !withdrawal(o.out)).map((o) => { const t = at.get(opTxid(o.op)); return { key: o.key, op: o.op, type: Pub, value: valueOf(o.out), addr: o.out.address, output: opTxid(o.op) + ':' + opVout(o.op), tx: t?.i ?? null, time: t?.time ?? null, wait: !!o.wait, change: !!t?.change?.has(opVout(o.op)) }; });
   const shields = rows.filter((r) => r.type === 'Public → Private');
   const arrived = rows.filter((r) => r.id.startsWith('private-') && r.value > 0); // private coins sent here by someone else
-  notes.forEach((n) => { const same = [...shields, ...arrived].filter((r) => r.amount === n.value_sats), t = same.length === 1 ? same[0] : null; coins.push({ key: 'Note:' + n.nullifier, type: Priv, value: n.value_sats, addr: n.recipient, output: t && shields.includes(t) ? t.id + ':private' : null, tx: t?.i ?? null, time: t?.time ?? null, wait: false, change: false }); });
+  secret.forEach((n) => { const same = [...shields, ...arrived].filter((r) => r.amount === n.value_sats), t = same.length === 1 ? same[0] : null; coins.push({ key: 'Note:' + n.nullifier, type: Priv, value: n.value_sats, addr: n.recipient, output: t && shields.includes(t) ? t.id + ':private' : null, tx: t?.i ?? null, time: t?.time ?? null, wait: false, change: false }); });
 
   const used = new Map();
   const touch = (addr, type, r, change) => { const a = used.get(addr) || { addr, type, tx: r?.i ?? null, txs: new Set(), change: false }; if (r) a.txs.add(r.i); a.change ||= change; used.set(addr, a); };
