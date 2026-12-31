@@ -58,37 +58,37 @@
 <section style="display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: flex-start">
 <div style="flex: 1 1 360px">
 <h1 style="margin: 0 0 14px; color: #e8a84a; font-size: 26px; line-height: 1.2">Unspent Transaction Outputs</h1>
-<dl style="margin: 0; display: flex; flex-direction: column; gap: 8px">
-<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">Balance:</dt><dd style="margin: 0">{{bal}} ECX</dd></div>
-<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #7fdccb">Private:</dt><dd style="margin: 0">{{privBal}} ECX</dd></div>
-<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #d0d0d0">Public:</dt><dd style="margin: 0">{{pubBal}} ECX</dd></div>
-<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">Mempool:</dt><dd style="margin: 0">{{memBal}} ECX</dd></div>
-<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">UTXOs:</dt><dd style="margin: 0">{{utxoCount}}</dd></div>
+<dl style="margin: 0; display: flex; flex-wrap: wrap; gap: 14px 40px; font-variant-numeric: tabular-nums">
+<div style="flex: 1 0 100%"><dt style="color: #b5b5b5">Total balance</dt><dd style="margin: 0; font-size: 32px; line-height: 1.25; font-weight: 700; white-space: nowrap">{{bal}} ECX</dd></div>
+<div><dt style="color: #b5b5b5">Mempool</dt><dd style="margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; white-space: nowrap">{{memBal}} ECX</dd></div>
+<div><dt style="color: #b5b5b5">UTXOs</dt><dd style="margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; white-space: nowrap">{{utxoCount}}</dd></div>
 </dl>
 </div>
 <div style="flex: 1 1 420px; min-width: 0"><svg viewBox="0 0 600 176" fill="none" role="img" aria-label="Size of each coin, coloured by private or public" style="width: 100%; display: block"><g stroke="#4a4a4a" stroke-dasharray="5 4"><path d="{{uc.grid}}"></path></g><path d="M44 8V148H590" stroke="#a3a3a3" stroke-width="1.5"></path><sc-for list="{{uc.ticks}}" as="k"><text x="36" y="{{k.y}}" text-anchor="end" fill="#e0e0e0" font-size="13">{{k.t}}</text></sc-for><sc-for list="{{uc.bars}}" as="b"><rect x="{{b.x}}" y="{{b.y}}" width="{{b.w}}" height="{{b.h}}" fill="{{b.fill}}"></rect><text x="{{b.cx}}" y="168" text-anchor="middle" fill="#e0e0e0" font-size="13">{{b.kind}}</text></sc-for></svg></div>
 </section>
-<div style="overflow-x: auto; background: #1d1d1d; border: 1px solid #3a3a3a; border-radius: 8px; min-height: 420px">
-<table class="t" style="width: 100%; min-width: 900px">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<sc-for list="{{coinLists}}" as="g"><section aria-label="{{g.name}}" style="flex: 1 1 500px; min-width: 0; display: flex; flex-direction: column; background: {{g.back}}; border: 1px solid {{g.line}}; border-radius: 8px; min-height: 260px; overflow: hidden">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 14px; background: {{g.band}}; color: {{g.color}}; border-bottom: 1px solid {{g.line}}"><h2 style="margin: 0; font-size: 20px">{{g.title}}</h2><span style="font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 18px; font-weight: 600">{{g.bal}} ECX</span></div>
+<div style="overflow-x: auto">
+<table class="t" style="width: 100%; min-width: 500px; table-layout: fixed">
 <thead><tr>
-<th scope="col" aria-sort="{{us.date.aria}}" style="width: 15%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.date.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Date<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.date.arrow}}</span></button></th>
-<th scope="col" aria-sort="{{us.type.aria}}" style="width: 10%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.type.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Type<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.type.arrow}}</span></button></th>
-<th scope="col" aria-sort="{{us.output.aria}}" style="width: 14%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.output.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Output<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.output.arrow}}</span></button></th>
-<th scope="col" aria-sort="{{us.addr.aria}}" style="width: 22%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.addr.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Address<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.addr.arrow}}</span></button></th>
-<th scope="col" aria-sort="{{us.label.aria}}" style="width: 24%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.label.sort}}" style="width: 100%; min-height: 44px; padding: 0 23px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Label<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.label.arrow}}</span></button></th>
-<th scope="col" aria-sort="{{us.value.aria}}" style="width: 15%; padding: 0; border-bottom: 1px solid #3a3a3a"><button onClick="{{us.value.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-end">Value<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{us.value.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{g.h.date.aria}}" style="width: 154px; padding: 0; border-bottom: 1px solid {{g.line}}"><button onClick="{{g.h.date.sort}}" style="width: 100%; min-height: 44px; padding: 0 10px 0 14px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Date<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{g.h.date.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{g.h.addr.aria}}" style="width: 164px; padding: 0; border-bottom: 1px solid {{g.line}}"><button onClick="{{g.h.addr.sort}}" style="width: 100%; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Address<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{g.h.addr.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{g.h.label.aria}}" style="padding: 0; border-bottom: 1px solid {{g.line}}"><button onClick="{{g.h.label.sort}}" style="width: 100%; min-height: 44px; padding: 0 19px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-start">Label<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{g.h.label.arrow}}</span></button></th>
+<th scope="col" aria-sort="{{g.h.value.aria}}" style="width: 122px; padding: 0; border-bottom: 1px solid {{g.line}}"><button onClick="{{g.h.value.sort}}" style="width: 100%; min-height: 44px; padding: 0 14px 0 10px; border: 0; background: transparent; color: #b5b5b5; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: flex-end">Value<span aria-hidden="true" style="color: #f2f2f2; font-size: 11px">{{g.h.value.arrow}}</span></button></th>
 </tr></thead>
 <tbody>
-<sc-for list="{{coins}}" as="c"><tr onClick="{{c.pick}}" style="background: {{c.bg}}; color: {{c.fg}}; cursor: {{c.cur}}">
-<td style="padding: 4px 14px; height: 40px; "><button aria-pressed="{{c.on}}" disabled="{{c.fixed}}" style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: {{c.cur}}; white-space: nowrap; font-variant-numeric: tabular-nums">{{c.dateText}}</button><sc-if value="{{c.why}}"><div style="font-size: 12px; color: #c4c4c4; padding-bottom: 6px">{{c.why}}</div></sc-if></td>
-<td style="padding: 4px 14px; height: 40px; color: {{c.typeColor}}; font-weight: 600">{{c.type}}</td>
-<td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap">{{c.output}}</td>
-<td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap">{{c.addr}}</td>
-<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="Add a label" value="{{c.label}}" onChange="{{c.setLabel}}" onCommit="{{c.carry}}" onClick="{{stop}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
-<td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{c.valueText}}</td>
+<sc-for list="{{g.rows}}" as="c"><tr onClick="{{c.pick}}" style="background: {{c.bg}}; color: {{c.fg}}; cursor: {{c.cur}}">
+<td style="padding: 4px 10px 4px 14px; height: 40px"><button aria-pressed="{{c.on}}" disabled="{{c.fixed}}" style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: {{c.cur}}; white-space: nowrap; font-variant-numeric: tabular-nums">{{c.dateText}}</button><sc-if value="{{c.why}}"><div style="font-size: 12px; line-height: 1.3; color: #c4c4c4; padding-bottom: 6px">{{c.why}}</div></sc-if></td>
+<td title="{{c.more}}" style="padding: 4px 10px; height: 40px; font-family: Inconsolata, monospace; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.addr}}</td>
+<td style="padding: 4px 10px; height: 40px"><input class="lb" aria-label="Label" placeholder="Add a label" value="{{c.label}}" onChange="{{c.setLabel}}" onCommit="{{c.carry}}" onClick="{{stop}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
+<td style="padding: 4px 14px 4px 10px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{c.valueText}}</td>
 </tr></sc-for>
 </tbody>
 </table>
+</div>
+<sc-if value="{{g.none}}"><p style="margin: 0; padding: 18px 14px; color: #b5b5b5">{{g.none}}</p></sc-if>
+</section></sc-for>
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px">
 <span style="flex: 1 1 260px; color: #c4c4c4">Click public coins to pick them. Private coins are chosen at random when you spend them.</span>
