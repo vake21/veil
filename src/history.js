@@ -83,7 +83,7 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
   }
   for (const e of privateEvents) {
     book += e.delta;
-    rows.push({ id: 'private-' + e.id, time: e.time, height: e.height, block: e.height, type: Priv, title: e.delta > 0 ? 'Private coins arrived' : 'Private coins left', amount: Math.abs(e.delta), value: e.delta, fee: null, ins: [], outs: [], note: 'The wallet noticed this change in your private balance. The zSide node does not say which transaction caused it.' });
+    rows.push({ id: 'private-' + e.id, time: e.time, height: e.height, block: e.height, type: Priv, title: e.delta > 0 ? 'Private coins arrived' : 'Private coins left', amount: Math.abs(e.delta), value: e.delta, fee: null, ins: [], outs: [], note: 'The wallet noticed this change in your private balance. The zSide node does not say which transaction caused it.' + (e.unsure ? ' It may be more than one payment.' : '') });
   }
 
   const last = Number.MAX_SAFE_INTEGER;
@@ -94,7 +94,8 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
   const coins = owned.filter((o) => !o.spent && !withdrawal(o.out)).map((o) => { const t = at.get(opTxid(o.op)); return { key: o.key, op: o.op, type: Pub, value: valueOf(o.out), addr: o.out.address, output: opTxid(o.op) + ':' + opVout(o.op), tx: t?.i ?? null, time: t?.time ?? null, wait: !!o.wait, change: !!t?.change?.has(opVout(o.op)) }; });
   const shields = rows.filter((r) => r.type === 'Public → Private');
   const arrived = rows.filter((r) => r.id.startsWith('private-') && r.value > 0); // private coins sent here by someone else
-  secret.forEach((n) => { const same = [...shields, ...arrived].filter((r) => r.amount === n.value_sats), t = same.length === 1 ? same[0] : null; coins.push({ key: 'Note:' + n.nullifier, type: Priv, value: n.value_sats, addr: n.recipient, output: t && shields.includes(t) ? t.id + ':private' : null, tx: t?.i ?? null, time: t?.time ?? null, wait: false, change: false }); });
+  const byNote = new Map(privateEvents.filter((e) => e.note).map((e) => [e.note, at.get('private-' + e.id)])), taken = new Set(byNote.values());
+  secret.forEach((n) => { const same = [...shields, ...arrived].filter((r) => r.amount === n.value_sats && !taken.has(r)), t = byNote.get('Note:' + n.nullifier) || (same.length === 1 ? same[0] : null); coins.push({ key: 'Note:' + n.nullifier, type: Priv, value: n.value_sats, addr: n.recipient, output: t && shields.includes(t) ? t.id + ':private' : null, tx: t?.i ?? null, time: t?.time ?? null, wait: false, change: false }); });
 
   const used = new Map();
   const touch = (addr, type, r, change) => { const a = used.get(addr) || { addr, type, tx: r?.i ?? null, txs: new Set(), change: false }; if (r) a.txs.add(r.i); a.change ||= change; used.set(addr, a); };
@@ -106,4 +107,16 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
   return { txs: rows, coins, addrs, privateBook: book };
 }
 
-module.exports = { build, txidsOf, opKey, opTxid, opType, inputOp };
+// Which of these new private coins make up an increase of the private balance? Change from the wallet's own payments can be
+// among them. Returns the coins only if there is one possible answer; exact is false if coins of equal size could be swapped.
+function arrivals(delta, coins) {
+  if (!(delta > 0) || !coins.length) return null;
+  if (coins.length > 14) return coins.reduce((a, c) => a + c.value, 0) === delta ? { coins, exact: true } : null;
+  const found = [];
+  const look = (i, left, got) => { if (left === 0) { found.push(got); return; } if (i >= coins.length || left < 0) return; look(i + 1, left - coins[i].value, [...got, coins[i]]); look(i + 1, left, got); };
+  look(0, delta, []);
+  const sizes = new Set(found.map((f) => f.map((c) => c.value).sort((a, b) => a - b).join()));
+  return sizes.size === 1 ? { coins: found[0], exact: found.length === 1 } : null;
+}
+
+module.exports = { arrivals, build, txidsOf, opKey, opTxid, opType, inputOp };

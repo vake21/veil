@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { build, txidsOf, opKey, opTxid, opType, inputOp } = require('./history');
+const { arrivals, build, txidsOf, opKey, opTxid, opType, inputOp } = require('./history');
 const { plan, linkRisk, newSpelling, oldSpelling, buildPublic, txidOf, rewardId, idOfText } = require('./spend');
 
 const DEPOSIT_WAIT = 50, REWARD_WAIT = 50, PRIVATE_WAIT = 3; // blocks before a coin can be spent, as the zSide node counts them
@@ -91,12 +91,13 @@ class Wallet {
     for (const u of all) if (opType(u.outpoint) === 'Coinbase') { const h = this.chain.find((x) => this.blocks.get(x).reward === opTxid(u.outpoint)); if (h) coinbases[opTxid(u.outpoint)] = { height: this.heights.get(h), time: await this.timeOf(h) }; }
 
     const events = this.store.get('privateEvents', []), input = { publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos, unconfirmedStxos, notes, txs, deposits, coinbases, parents, sent };
+    this.splitEvents(events, notes);
     let view = build({ ...input, privateEvents: events });
     // A change in the private balance that no public data explains is kept as its own row, once two checks agree on it
     if (this.catchingUp) this.lastDiff = null;
     const diff = balance.total_shielded_sats - view.privateBook, tip = this.chain.at(-1), settled = !unconfirmedUtxos.length && !unconfirmedStxos.length && !sent.some((s) => s.height === null);
-    if (diff && settled && !this.catchingUp && this.lastDiff === diff + tip) { const now = this.store.get('seen', false) || diff < 0; events.push({ id: events.length + 1, delta: diff, height: now ? this.chain.length - 1 : null, time: now ? Math.floor(Date.now() / 1000) : 0 }); view = build({ ...input, privateEvents: events }); this.lastDiff = null; } else this.lastDiff = diff ? diff + tip : null;
-    if (!diff && !this.catchingUp) this.store.data.seen = true;
+    if (diff && settled && !this.catchingUp && this.lastDiff === diff + tip) { const now = this.store.get('seen', false) || diff < 0; this.noteChange(events, notes, diff, now); view = build({ ...input, privateEvents: events }); this.lastDiff = null; } else this.lastDiff = diff ? diff + tip : null;
+    if (!diff && !this.catchingUp) { this.store.data.seen = true; if (settled) this.store.data.even = this.chain.length; }
     this.store.save();
 
     // Private coins on their way: newly made private, or change from a private payment that is not in a block yet
@@ -111,6 +112,31 @@ class Wallet {
     const seen = new Set(this.store.get('labelSeen', [])); labels.arrive(this.store.get('labels', {}), view, seen); this.store.data.labelSeen = [...seen];
     this.store.save();
     return this.last = { ...view, labels: this.store.get('labels', {}), locked, lost: this.store.get('sent', []).filter((s) => (s.lost || s.gone) && !s.hide).length, height: this.chain.length, missing: { count: missing.length, value: missing.reduce((a, u) => a + u.output.content.Value, 0) }, nodeBalance: balance, addressCount: publicAddrs.length, privateCount: privateAddrs.length };
+  }
+
+  // Private coins with the number of blocks there were when Veil first saw them
+  newNotes(notes, test) { const seen = this.store.get('privateSeen', {}); return notes.map((n) => ({ key: 'Note:' + n.nullifier, value: n.value_sats })).filter((n) => seen[n.key] !== undefined && test(seen[n.key])).sort((a, b) => (a.key < b.key ? -1 : 1)); }
+
+  // Writes down a change in the private balance: one row for each coin that arrived, or a single row if that cannot be told
+  noteChange(events, notes, delta, now) {
+    const even = this.store.data.even, used = new Set(events.map((e) => e.note)), base = { height: now ? this.chain.length - 1 : null, time: now ? Math.floor(Date.now() / 1000) : 0 };
+    const hit = now ? arrivals(delta, this.newNotes(notes, (n) => (even === undefined ? n === this.chain.length : n > even)).filter((n) => !used.has(n.key))) : null; let id = Math.max(0, ...events.map((e) => e.id));
+    if (hit) for (const c of hit.coins) events.push({ id: ++id, delta: c.value, ...base, ...(hit.exact ? { note: c.key } : {}), one: true });
+    else events.push({ id: ++id, delta, ...base, one: true, ...(now && delta > 0 ? { unsure: true } : {}) });
+  }
+
+  // Up to version 0.5.11, private payments that arrived together were kept as one row. Splits those rows, with their labels.
+  splitEvents(events, notes) {
+    const names = this.store.get('labels', {});
+    for (const e of events.filter((x) => !x.one && x.delta > 0 && x.height !== null)) {
+      const used = new Set(events.map((x) => x.note)), hit = arrivals(e.delta, this.newNotes(notes, (n) => n === e.height + 1).filter((n) => !used.has(n.key)));
+      e.one = true; if (!hit || hit.coins.length < 2) continue;
+      const old = names['tx:private-' + e.id], seen = this.store.get('labelSeen', []); let id = Math.max(...events.map((x) => x.id)); delete names['tx:private-' + e.id];
+      hit.coins.forEach((c, n) => {
+        const row = n ? { ...e, id: ++id } : e; row.delta = c.value; if (hit.exact) row.note = c.key; if (n) events.push(row);
+        const label = (hit.exact && names['coin:' + c.key]) || old; if (label) names['tx:private-' + row.id] = label; if (n) seen.push('private-' + row.id);
+      });
+    }
   }
 
   // The node does not say which transaction a private coin came from. A private coin that no payment explains is change:
