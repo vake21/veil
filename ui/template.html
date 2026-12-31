@@ -20,11 +20,8 @@
 <div style="flex: 1 1 360px">
 <h1 style="margin: 0 0 14px; color: #e8a84a; font-size: 26px; line-height: 1.2">Transactions</h1>
 <dl style="margin: 0; display: flex; flex-direction: column; gap: 8px">
-<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">Balance:</dt><dd style="margin: 0">{{bal}} ECX</dd></div>
-<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #7fdccb">Private:</dt><dd style="margin: 0">{{privBal}} ECX</dd></div>
-<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #d0d0d0">Public:</dt><dd style="margin: 0">{{pubBal}} ECX</dd></div>
+<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">Total balance:</dt><dd style="margin: 0">{{bal}} ECX</dd></div>
 <div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">Mempool:</dt><dd style="margin: 0">{{memBal}} ECX</dd></div>
-<div style="display: flex; gap: 16px"><dt style="width: 120px; color: #f2f2f2">Transactions:</dt><dd style="margin: 0">{{txCount}}</dd></div>
 </dl>
 </div>
 <div style="flex: 1 1 420px; min-width: 0"><svg viewBox="0 0 600 176" fill="none" role="img" aria-label="Balance over time" style="width: 100%; display: block"><g stroke="#4a4a4a" stroke-dasharray="5 4"><path d="{{bc.grid}}"></path></g><path d="M44 8V148H590" stroke="#a3a3a3" stroke-width="1.5"></path><sc-for list="{{bc.ticks}}" as="k"><text x="36" y="{{k.y}}" text-anchor="end" fill="#e0e0e0" font-size="13">{{k.t}}</text></sc-for><path d="{{bc.line}}" stroke="#e8a84a" stroke-width="2"></path><text x="50" y="170" fill="#e0e0e0" font-size="13">{{bc.from}}</text><text x="590" y="170" text-anchor="end" fill="#e0e0e0" font-size="13">{{bc.to}}</text></svg></div>
