@@ -88,7 +88,8 @@ function build({ publicAddrs, privateAddrs, utxos, stxos, unconfirmedUtxos = [],
 
   const last = Number.MAX_SAFE_INTEGER;
   rows.sort((a, b) => (a.height === null && a.time === null ? last : a.time ?? 0) - (b.height === null && b.time === null ? last : b.time ?? 0) || (a.value < 0) - (b.value < 0) || (turn.get(a.id) ?? -1) - (turn.get(b.id) ?? -1) || by((r) => r.id)(a, b));
-  let run = 0; rows.forEach((r, i) => { r.i = i; r.bal = run += r.value; r.wait ||= r.time === null && r.height === null && !!txs[r.id]; });
+  // The balance after each transaction, and how much of it is private and public. Moving coins between the two changes both.
+  let run = 0, priv = 0; rows.forEach((r, i) => { r.i = i; r.bal = run += r.value; priv += r.type === Priv ? r.value : r.type === 'Public → Private' ? r.amount : r.type === 'Private → Public' ? r.value - r.amount : 0; r.privBal = priv; r.pubBal = run - priv; r.wait ||= r.time === null && r.height === null && !!txs[r.id]; });
   const at = new Map(rows.map((r) => [r.id, r]));
 
   const coins = owned.filter((o) => !o.spent && !withdrawal(o.out)).map((o) => { const t = at.get(opTxid(o.op)); return { key: o.key, op: o.op, type: Pub, value: valueOf(o.out), addr: o.out.address, output: opTxid(o.op) + ':' + opVout(o.op), tx: t?.i ?? null, time: t?.time ?? null, wait: !!o.wait, change: !!t?.change?.has(opVout(o.op)) }; });

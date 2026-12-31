@@ -42,10 +42,11 @@ async function confirmNow() {
 // Axis with at most four round steps
 const scale = (max) => { const raw = (max || 1) / 4, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((m) => m * p).find((x) => x >= raw), top = Math.ceil((max || 1) / step - 1e-9) * step, y = (v) => 148 - (v / top) * 136, vs = []; for (let v = 0; v <= top + step / 1e6; v += step) vs.push(v); const dp = Math.max(0, -Math.floor(Math.log10(step) + 1e-9)); return { y, ticks: vs.map((v) => ({ y: y(v) + 4, t: v.toFixed(dp) })), grid: vs.slice(1).map((v) => `M44 ${y(v)}H590`).join('') }; };
 const balanceChart = (txs) => {
-  const s = scale(Math.max(0, ...txs.map((t) => t.bal)) / E8), pts = txs.filter((t) => t.time), day = (t) => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  if (!pts.length) return { ...s, line: '', from: '', to: '' };
+  const s = scale(Math.max(0, ...txs.flatMap((t) => [t.privBal, t.pubBal])) / E8), pts = txs.filter((t) => t.time), day = (t) => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (!pts.length) return { ...s, priv: '', pub: '', from: '', to: '' };
   const a = pts[0].time, z = Math.max(Date.now() / 1000, pts.at(-1).time), x = (t) => (50 + ((t - a) / (z - a || 1)) * 540).toFixed(1);
-  return { ...s, from: day(a), to: day(z), line: pts.map((t, i) => (i ? `H${x(t.time)}V` : `M${x(t.time)} `) + s.y(t.bal / E8).toFixed(1)).join('') + 'H590' };
+  const line = (k) => pts.map((t, i) => (i ? `H${x(t.time)}V` : `M${x(t.time)} `) + s.y(Math.max(0, t[k]) / E8).toFixed(1)).join('') + 'H590';
+  return { ...s, from: day(a), to: day(z), priv: line('privBal'), pub: line('pubBal') };
 };
 const shortOut = (o) => (o ? o.slice(0, 8) + '..:' + o.split(':').pop() : 'Unknown');
 const pickable = (c) => { const ok = c.ready && c.type === 'Public', o = ok && !!state.sel[c.key]; return { on: o, fixed: !ok, cur: ok ? 'pointer' : 'default', bg: o ? G : 'transparent', fg: o ? '#111' : '#f2f2f2', pick: ok ? () => set({ sel: { ...state.sel, [c.key]: !o } }) : null }; };
