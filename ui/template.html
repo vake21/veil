@@ -88,14 +88,14 @@
 </table>
 </div>
 <sc-if value="{{g.none}}"><p style="margin: 0; padding: 18px 14px; color: #b5b5b5">{{g.none}}</p></sc-if>
-<div style="margin-top: auto; padding: 12px 14px; border-top: 1px solid {{g.line}}; display: flex; flex-direction: column; gap: 10px">
-<span role="status" style="color: #c4c4c4">{{g.hint}}</span>
-<sc-if value="{{g.picks}}"><div style="display: flex; flex-wrap: wrap; gap: 10px">
-<button onClick="{{selectAll}}" style="min-height: 44px; padding: 0 14px; border: 1px solid {{g.line}}; border-radius: 10px; background: {{g.band}}; color: #f2f2f2; font-weight: 600; white-space: nowrap; cursor: pointer">Select All</button>
-<button onClick="{{clearSel}}" style="min-height: 44px; padding: 0 14px; border: 1px solid {{g.line}}; border-radius: 10px; background: {{g.band}}; color: #f2f2f2; font-weight: 600; white-space: nowrap; cursor: pointer">Clear</button>
-<span style="flex: 1 1 0"></span>
-<button onClick="{{wdSel}}" disabled="{{noWd}}" style="min-height: 44px; padding: 0 14px; border: 1px solid {{g.line}}; border-radius: 10px; background: {{g.band}}; color: {{wdFg}}; font-weight: 600; white-space: nowrap; cursor: pointer">Withdraw Selected</button>
-<button onClick="{{sendSel}}" disabled="{{noSend}}" style="min-height: 44px; padding: 0 14px; border: 1px solid {{g.line}}; border-radius: 10px; background: {{g.band}}; color: {{selFg}}; font-weight: 600; white-space: nowrap; cursor: pointer">Send Selected</button>
+<div style="margin-top: auto; padding: 10px 14px; min-height: 32px; justify-content: center; border-top: 1px solid {{g.line}}; display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{g.hint}}"><span style="color: #c4c4c4; font-size: 14px">{{g.hint}}</span></sc-if>
+<sc-if value="{{g.picks}}"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<button onClick="{{selectAll}}" style="min-height: 32px; padding: 0 10px; border: 1px solid {{g.line}}; border-radius: 8px; font-size: 14px; background: {{g.band}}; color: #f2f2f2; font-weight: 600; white-space: nowrap; cursor: pointer">Select All</button>
+<button onClick="{{clearSel}}" style="min-height: 32px; padding: 0 10px; border: 1px solid {{g.line}}; border-radius: 8px; font-size: 14px; background: {{g.band}}; color: #f2f2f2; font-weight: 600; white-space: nowrap; cursor: pointer">Clear</button>
+<span role="status" style="flex: 1 1 0; text-align: center; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; color: {{g.color}}">{{g.picked}}</span>
+<button onClick="{{wdSel}}" disabled="{{noWd}}" style="min-height: 32px; padding: 0 10px; border: 1px solid {{g.line}}; border-radius: 8px; font-size: 14px; background: {{g.band}}; color: {{wdFg}}; font-weight: 600; white-space: nowrap; cursor: pointer">Withdraw Selected</button>
+<button onClick="{{sendSel}}" disabled="{{noSend}}" style="min-height: 32px; padding: 0 10px; border: 1px solid {{g.line}}; border-radius: 8px; font-size: 14px; background: {{g.band}}; color: {{selFg}}; font-weight: 600; white-space: nowrap; cursor: pointer">Send Selected</button>
 </div></sc-if>
 </div>
 </section></sc-for>
