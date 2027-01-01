@@ -28,7 +28,7 @@
 </section>
 <div class="boxes">
 <sc-for list="{{lists}}" as="g"><section aria-label="{{g.name}}" style="background: {{g.back}}; border: 1px solid {{g.line}}">
-<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 14px; background: {{g.band}}; color: {{g.color}}; border-bottom: 1px solid {{g.line}}"><h2 style="margin: 0; font-size: 20px">{{g.title}}</h2><span style="font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 18px; font-weight: 600">{{g.bal}} ECX</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 14px; background: {{g.band}}; color: {{g.color}}; border-bottom: 1px solid {{g.line}}"><h2 style="margin: 0; font-size: 20px">{{g.title}}</h2><span style="flex: 1 1 0; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums">{{g.count}}</span><span style="font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 18px; font-weight: 600">{{g.bal}} ECX</span></div>
 <div class="sb">
 <table class="t" style="width: 100%; min-width: 500px; table-layout: fixed">
 <thead><tr>
