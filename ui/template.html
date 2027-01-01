@@ -58,17 +58,16 @@
 <section style="display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: flex-start">
 <div style="flex: 1 1 360px">
 <h1 style="margin: 0 0 14px; color: #e8a84a; font-size: 26px; line-height: 1.2">Coins</h1>
-<dl style="margin: 0; display: flex; flex-wrap: wrap; gap: 14px 40px; font-variant-numeric: tabular-nums">
-<div style="flex: 1 0 100%"><dt style="color: #b5b5b5">Total balance</dt><dd style="margin: 0; font-size: 32px; line-height: 1.25; font-weight: 700; white-space: nowrap">{{bal}} ECX</dd></div>
+<dl style="margin: 0; display: flex; flex-direction: column; gap: 14px; font-variant-numeric: tabular-nums">
+<div><dt style="color: #b5b5b5">Total balance</dt><dd style="margin: 0; font-size: 32px; line-height: 1.25; font-weight: 700; white-space: nowrap">{{bal}} ECX</dd></div>
 <div><dt style="color: #b5b5b5">Mempool</dt><dd style="margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; white-space: nowrap">{{memBal}} ECX</dd></div>
-<div><dt style="color: #b5b5b5">Coins</dt><dd style="margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; white-space: nowrap">{{utxoCount}}</dd></div>
 </dl>
 </div>
 <div style="flex: 1 1 420px; min-width: 0"><svg viewBox="0 0 600 176" fill="none" role="img" aria-label="Size of each coin, coloured by private or public" style="width: 100%; display: block"><g stroke="#4a4a4a" stroke-dasharray="5 4"><path d="{{uc.grid}}"></path></g><path d="M44 8V148H590" stroke="#a3a3a3" stroke-width="1.5"></path><sc-for list="{{uc.ticks}}" as="k"><text x="36" y="{{k.y}}" text-anchor="end" fill="#e0e0e0" font-size="13">{{k.t}}</text></sc-for><sc-for list="{{uc.bars}}" as="b"><rect x="{{b.x}}" y="{{b.y}}" width="{{b.w}}" height="{{b.h}}" fill="{{b.fill}}"></rect><text x="{{b.cx}}" y="168" text-anchor="middle" fill="#e0e0e0" font-size="13">{{b.kind}}</text></sc-for></svg></div>
 </section>
 <div class="boxes">
 <sc-for list="{{coinLists}}" as="g"><section aria-label="{{g.name}}" style="background: {{g.back}}; border: 1px solid {{g.line}}">
-<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 14px; background: {{g.band}}; color: {{g.color}}; border-bottom: 1px solid {{g.line}}"><h2 style="margin: 0; font-size: 20px">{{g.title}}</h2><span style="font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 18px; font-weight: 600">{{g.bal}} ECX</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 14px; background: {{g.band}}; color: {{g.color}}; border-bottom: 1px solid {{g.line}}"><h2 style="margin: 0; font-size: 20px">{{g.title}}</h2><span style="flex: 1 1 0; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums">{{g.count}}</span><span style="font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 18px; font-weight: 600">{{g.bal}} ECX</span></div>
 <div class="sb">
 <table class="t" style="width: 100%; min-width: 500px; table-layout: fixed">
 <thead><tr>
