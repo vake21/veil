@@ -4,6 +4,8 @@
 
 **A simple, friendly Mac wallet for zSide, the private sidechain of eCash.**
 
+Website: **[veilecx.com](https://veilecx.com)**
+
 zSide lets you keep coins either public, like ordinary eCash, or private, where amounts and addresses are hidden. Veil is built for simplicity and a good user experience. It puts everyday tasks in clear tabs, uses plain language and makes no assumption that you know how sidechains work. Your coins, your labels and your history are always one click away.
 
 Everywhere in Veil, green means private and amber means public, so you can see at a glance which is which.
