@@ -146,7 +146,7 @@
 <sc-if value="{{rv.change}}"><div><div style="color: #b5b5b5">Change that comes back to you</div><div>{{rv.change}}</div></div></sc-if>
 <sc-for list="{{rv.warnings}}" as="w"><div role="alert" style="background: #3a2c10; color: #ffdf9e; border-radius: 10px; padding: 12px 16px">{{w}}</div></sc-for>
 <sc-if value="{{rv.error}}"><div role="alert" style="background: #3b1a18; color: #ffb4ae; border-radius: 10px; padding: 12px 16px">{{rv.error}}</div></sc-if>
-<div style="display: flex; flex-wrap: wrap; gap: 10px"><sc-if value="{{rv.canConfirm}}"><button onClick="{{confirmNow}}" disabled="{{sending}}" style="min-height: 48px; padding: 0 26px; border: 0; border-radius: 10px; background: #e8a84a; color: #111; font-weight: 700; cursor: pointer">{{rv.button}}</button></sc-if><button onClick="{{backToEdit}}" disabled="{{sending}}" style="min-height: 48px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Go back</button></div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px"><sc-if value="{{rv.canConfirm}}"><button onClick="{{confirmNow}}" disabled="{{sending}}" style="min-height: 48px; padding: 0 26px; border: 0; border-radius: 10px; background: {{rv.bg}}; color: #111; font-weight: 700; cursor: pointer">{{rv.button}}</button></sc-if><button onClick="{{backToEdit}}" disabled="{{sending}}" style="min-height: 48px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Go back</button></div>
 </div>
 </sc-if>
 
