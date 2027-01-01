@@ -2,7 +2,7 @@
 
 # Veil
 
-**A simple, friendly Mac wallet for zSide, the private sidechain of eCash.**
+**A simple, friendly Mac wallet for zSide, the private sidechain of eCash (ECX).**
 
 Website: **[veilecx.com](https://veilecx.com)**
 
