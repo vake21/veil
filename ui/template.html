@@ -199,10 +199,10 @@
 <button onClick="{{recvPub}}" aria-pressed="{{rq}}" style="flex: 1; min-height: 46px; border: 1px solid {{rql.line}}; border-radius: 8px; cursor: pointer; font-weight: 600; background: {{rql.bg}}; color: {{rql.fg}}">Public</button>
 </div>
 <div style="background: {{rl.back}}; border: 1px solid {{rl.line}}; border-radius: 14px; padding: 26px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center">
-<div style="width: 180px; height: 180px; border-radius: 10px; background: {{rl.color}}; display: flex; align-items: center; justify-content: center"><img src="{{qr}}" alt="QR code of the address" style="width: 164px; height: 164px; image-rendering: pixelated; mix-blend-mode: multiply"></div>
+<div style="width: 180px; height: 180px; border-radius: 10px; background: #ffffff; display: flex; align-items: center; justify-content: center"><img src="{{qr}}" alt="QR code of the address" style="width: 164px; height: 164px; image-rendering: pixelated"></div>
 <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 14px">
-<div style="font-family: Inconsolata, monospace; font-size: 15px; color: {{rl.color}}; overflow-wrap: anywhere">{{recvAddr}}</div>
-<div style="display: flex; flex-wrap: wrap; gap: 10px"><button onClick="{{copyRecv}}" style="min-height: 44px; padding: 0 20px; border: 1px solid {{rl.line}}; border-radius: 10px; background: {{rl.band}}; color: {{rl.color}}; font-weight: 600; cursor: pointer">{{copyText}}</button><button onClick="{{newAddr}}" style="min-height: 44px; padding: 0 20px; border: 1px solid {{rl.line}}; border-radius: 10px; background: {{rl.band}}; color: {{rl.color}}; font-weight: 600; cursor: pointer">New address</button></div>
+<div style="font-family: Inconsolata, monospace; font-size: 15px; color: #f2f2f2; overflow-wrap: anywhere">{{recvAddr}}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px"><button onClick="{{copyRecv}}" style="min-height: 44px; padding: 0 20px; border: 1px solid {{rl.line}}; border-radius: 10px; background: {{rl.band}}; color: #f2f2f2; font-weight: 600; cursor: pointer">{{copyText}}</button><button onClick="{{newAddr}}" style="min-height: 44px; padding: 0 20px; border: 1px solid {{rl.line}}; border-radius: 10px; background: {{rl.band}}; color: #f2f2f2; font-weight: 600; cursor: pointer">New address</button></div>
 </div>
 </div>
 <p style="margin: 0; color: #c4c4c4">{{recvNote}}</p>
