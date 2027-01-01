@@ -281,23 +281,21 @@
 <div style="display: flex; flex-direction: column; gap: 18px">
 <h1 style="margin: 0; color: #e8a84a; font-size: 26px; line-height: 1.2">Addresses</h1>
 <p style="margin: 0; color: #c4c4c4">Each list shows your used addresses, then up to 20 unused ones. zSide has no separate change addresses: change goes to the next new address on the same list. Click an address to copy it.</p>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 24px 20px">
-<sc-for list="{{addrGroups}}" as="g">
-<section style="min-width: 0">
-<h2 style="margin: 0 0 10px; font-size: 17px; color: {{g.color}}">{{g.title}}</h2>
-<div class="sb" style="overflow: auto; background: #1d1d1d; border: 1px solid #3a3a3a; border-radius: 8px; height: 330px">
-<table class="t" style="width: 100%; min-width: 560px">
-<thead><tr><th scope="col" style="width: 28%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a">Address</th><th scope="col" style="width: 43%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a; padding-left: 23px">Label</th><th scope="col" style="width: 8%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a; text-align: right">Txs</th><th scope="col" style="width: 21%; color: #b5b5b5; font-weight: 600; text-align: left; padding: 10px 14px; border-bottom: 1px solid #3a3a3a; text-align: right">Value</th></tr></thead>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<sc-for list="{{addrGroups}}" as="g"><section aria-label="{{g.name}}" style="flex: 1 1 500px; min-width: 0; display: flex; flex-direction: column; background: {{g.back}}; border: 1px solid {{g.line}}; border-radius: 8px; overflow: hidden">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 14px; background: {{g.band}}; color: {{g.color}}; border-bottom: 1px solid {{g.line}}"><h2 style="margin: 0; font-size: 20px">{{g.title}}</h2><span style="font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 18px; font-weight: 600">{{g.bal}} ECX</span></div>
+<div class="sb" style="overflow: auto; height: 420px">
+<table class="t" style="width: 100%; min-width: 500px; table-layout: fixed">
+<thead><tr><th scope="col" style="width: 168px; height: 44px; box-sizing: border-box; padding: 0 10px 0 14px; background: {{g.back}}; color: #b5b5b5; font-weight: 600; text-align: left; border-bottom: 1px solid {{g.line}}">Address</th><th scope="col" style="height: 44px; box-sizing: border-box; padding: 0 19px; background: {{g.back}}; color: #b5b5b5; font-weight: 600; text-align: left; border-bottom: 1px solid {{g.line}}">Label</th><th scope="col" style="width: 60px; height: 44px; box-sizing: border-box; padding: 0 10px; background: {{g.back}}; color: #b5b5b5; font-weight: 600; text-align: right; border-bottom: 1px solid {{g.line}}">Txs</th><th scope="col" style="width: 122px; height: 44px; box-sizing: border-box; padding: 0 14px 0 10px; background: {{g.back}}; color: #b5b5b5; font-weight: 600; text-align: right; border-bottom: 1px solid {{g.line}}">Value</th></tr></thead>
 <tbody><sc-for list="{{g.rows}}" as="a"><tr style="color: {{a.fg}}; cursor: default">
-<td style="padding: 4px 14px; height: 40px; font-family: Inconsolata, monospace; white-space: nowrap"><button onClick="{{a.copy}}" title="{{a.full}}" style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit">{{a.addr}}</button></td>
-<td style="padding: 4px 14px; height: 40px; "><input class="lb" aria-label="Label" placeholder="Add a label" value="{{a.label}}" onChange="{{a.setLabel}}" onCommit="{{a.carry}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
-<td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{a.count}}</td>
-<td style="padding: 4px 14px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{a.valueText}}</td>
+<td style="padding: 4px 10px 4px 14px; height: 40px; font-family: Inconsolata, monospace; font-size: 15px; white-space: nowrap"><button onClick="{{a.copy}}" title="{{a.full}}" style="min-height: 36px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit">{{a.addr}}</button></td>
+<td style="padding: 4px 10px; height: 40px"><input class="lb" aria-label="Label" placeholder="Add a label" value="{{a.label}}" onChange="{{a.setLabel}}" onCommit="{{a.carry}}" style="width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 8px; border-radius: 6px"></td>
+<td style="padding: 4px 10px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{a.count}}</td>
+<td style="padding: 4px 14px 4px 10px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{a.valueText}}</td>
 </tr></sc-for></tbody>
 </table>
 </div>
-</section>
-</sc-for>
+</section></sc-for>
 </div>
 </div>
 </sc-if>
