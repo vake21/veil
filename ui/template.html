@@ -261,7 +261,7 @@
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px">
 <label style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px; font-weight: 600">Amount<input value="{{wAmt}}" onChange="{{setWAmt}}" inputmode="decimal" placeholder="0" style="min-height: 48px; padding: 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background: #121212; color: #f2f2f2; box-sizing: border-box; width: 100%"></label>
 <select aria-label="Amount unit" value="{{unit}}" onChange="{{setUnit}}" style="min-height: 48px; padding: 0 34px 0 14px; border: 1px solid #5a5a5a; border-radius: 10px; background-color: #121212; color: #f2f2f2; box-sizing: border-box"><option value="ECX">ECX</option><option value="sats">sats</option></select>
-<button onClick="{{wMax}}" aria-pressed="{{wIsMax}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer; min-height: 48px">Max</button>
+<button onClick="{{wMax}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer; min-height: 48px">Max</button>
 </div>
 <dl style="margin: 0; display: flex; flex-direction: column; gap: 6px; color: #c4c4c4">
 <div style="display: flex; justify-content: space-between"><dt>zSide fee</dt><dd style="margin: 0">0.00001000 ECX</dd></div>
@@ -269,7 +269,7 @@
 <div style="display: flex; justify-content: space-between"><dt>Change (stays public on zSide)</dt><dd style="margin: 0">{{wChange}}</dd></div>
 </dl>
 <div aria-live="polite" style="color: #ff9a92">{{wError}}</div>
-<button onClick="{{wReview}}" disabled="{{wBad}}" style="min-height: 48px; border: 0; border-radius: 10px; background: {{wBg}}; color: {{wFg}}; font-weight: 700; cursor: pointer">Review withdrawal</button>
+<div style="display: flex; flex-wrap: wrap; gap: 10px"><button onClick="{{wClear}}" style="min-height: 48px; padding: 0 18px; border: 0; border-radius: 10px; background: #2f2f2f; color: #f2f2f2; font-weight: 600; cursor: pointer">Clear</button><button onClick="{{wReview}}" disabled="{{wBad}}" style="flex: 1 1 200px; min-height: 48px; border: 0; border-radius: 10px; background: {{wBg}}; color: {{wFg}}; font-weight: 700; cursor: pointer">Review withdrawal</button></div>
 </div>
 </section>
 </div>
