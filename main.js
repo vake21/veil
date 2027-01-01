@@ -1,11 +1,11 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, dialog, Menu, clipboard, shell: finder } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, dialog, Menu, clipboard, net, shell: finder } = require('electron');
 const fs = require('node:fs'), path = require('node:path');
-const { connect } = require('./src/node'), { Wallets, status, say, checkAddresses } = require('./src/wallets'), phrase = require('./src/phrase'), passwords = require('./src/password'), labels = require('./src/labels'), { newSpelling } = require('./src/spend');
+const { connect } = require('./src/node'), { Wallets, status, say, checkAddresses } = require('./src/wallets'), phrase = require('./src/phrase'), passwords = require('./src/password'), labels = require('./src/labels'), { newSpelling } = require('./src/spend'), { Updates } = require('./src/update');
 
 // 'regtest' is a private practice chain with fake coins, for testing only
-const NETWORK = !app.isPackaged && process.env.ZSIDE_NET === 'regtest' ? 'regtest' : 'mainnet', TABS = 52;
-let win, wallets, active = null, page = null, draft = null, quitting = false;
+const NETWORK = !app.isPackaged && process.env.ZSIDE_NET === 'regtest' ? 'regtest' : 'mainnet', TABS = 52, BANNER = 44;
+let win, wallets, updates, active = null, page = null, draft = null, quitting = false;
 const views = new Map(); // wallet id -> its page. Every wallet has a page of its own, so nothing can mix them up.
 
 // What a wallet's page can ask for. s is always the wallet that page belongs to.
@@ -34,6 +34,10 @@ const pages = {
   closeWallet: (s) => closeTab(s.entry.id),
   changePassword: (s) => { go('password', s.entry.id); },
   showPhrase: (s) => { if (s.own) go('phrase', s.entry.id); },
+  about: () => updates.info(),
+  checkUpdate: () => updates.check(),
+  autoUpdate: (_s, on) => updates.setAuto(on),
+  showUpdate: () => { if (updates.notice) go('update'); },
   showFile: (s) => { if (s.entry.file) finder.showItemInFolder(s.entry.file); },
   exportLabels: async (s) => { const r = await dialog.showSaveDialog(win, { defaultPath: s.entry.name.replace(/[/:\\]/g, '-') + ' labels.json' }); if (r.canceled) return ''; fs.writeFileSync(r.filePath, JSON.stringify(s.store.get('labels', {}), null, 2)); return 'Labels saved.'; },
   importLabels: async (s) => {
@@ -52,6 +56,8 @@ const shell = {
   cancel: () => { draft = null; home(); },
   restore: async (f) => { const error = phrase.problem(f.phrase); if (error) return { error }; const r = await wallets.add({ ...f, phrase: phrase.clean(f.phrase), restore: true }); if (!r.error) select(r.id); return r; },
   page: (p) => go(p),
+  home: () => home(),
+  download: () => finder.openExternal(updates.page),
   open: () => openFile(),
   unlock: async (id, password) => { const r = await wallets.unlock(id, password); if (!r.error) select(id); return r; },
   protect: async (id, a, b) => { const r = await wallets.protect(id, a, b); if (!r.error) select(id); return r; },
@@ -62,7 +68,7 @@ const shell = {
   close: async (id) => { const r = await closeTab(id); if (r.error) dialog.showMessageBox(win, { message: 'This wallet cannot be closed yet.', detail: r.error }); },
 };
 
-const tabs = () => ({ active, page, open: wallets.list.filter((w) => w.open).map(({ id, name, file }) => ({ id, name, file, state: wallets.state(id) })), folder: wallets.options.folder, connected: !!wallets.file.data.connection });
+const tabs = () => ({ active, page, open: wallets.list.filter((w) => w.open).map(({ id, name, file }) => ({ id, name, file, state: wallets.state(id) })), folder: wallets.options.folder, connected: !!wallets.file.data.connection, version: updates.version, update: updates.notice });
 const tellTabs = () => win.webContents.send('tabs', tabs());
 const home = () => select(wallets.list.find((w) => w.open && w.id === wallets.file.data.active)?.id ?? wallets.list.find((w) => w.open)?.id ?? null);
 function go(p, id = null) { page = p; active = id; for (const v of views.values()) v.setVisible(false); win.webContents.focus(); tellTabs(); }
@@ -75,7 +81,7 @@ async function closeTab(id) {
   const r = await wallets.close(id); if (r.error) return r; const v = views.get(id); views.delete(id);
   if (v) { win.contentView.removeChildView(v); setImmediate(() => v.webContents.close()); } if (active === id) home(); else tellTabs(); return {};
 }
-function layout() { const [width, height] = win.getContentSize(); for (const v of views.values()) v.setBounds({ x: 0, y: TABS, width, height: Math.max(0, height - TABS) }); }
+function layout() { const [width, height] = win.getContentSize(), y = TABS + (updates.notice?.urgent ? BANNER : 0); for (const v of views.values()) v.setBounds({ x: 0, y, width, height: Math.max(0, height - y) }); }
 // Shows a wallet, or the page that asks for its password. The zSide node then works for that wallet.
 function select(id) {
   if (id === null) return go('home'); page = null; active = id; wallets.file.data.active = id; wallets.file.save();
@@ -93,14 +99,16 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(async () => {
   const userData = app.getPath('userData');
   wallets = new Wallets({ home: userData, folder: app.isPackaged ? path.join(app.getPath('home'), 'Veil Wallets') : path.join(userData, 'Veil Wallets'), network: NETWORK, binary: app.isPackaged ? path.join(process.resourcesPath, 'thunder-orchard') : path.join(__dirname, 'build', 'thunder-orchard'), publicServer: NETWORK === 'regtest' ? process.env.ZSIDE_PUBLIC : '', onLive: (id) => views.get(id)?.webContents.send('wake'), enforcer: (NETWORK === 'regtest' && process.env.ZSIDE_ENFORCER) || 'http://127.0.0.1:50051' });
+  const practice = NETWORK === 'regtest' || (!app.isPackaged && !!process.env.ZSIDE_SHOT); // tests never ask GitHub
+  updates = new Updates({ version: app.getVersion(), store: wallets.file, fetch: practice ? null : (...a) => net.fetch(...a), changed: () => { layout(); tellTabs(); } });
   await wallets.cleanUp();
   for (const [name, fn] of Object.entries(pages)) ipcMain.handle(name, (e, ...args) => { const id = [...views].find(([, v]) => v.webContents.mainFrame === e.senderFrame)?.[0], s = id && wallets.sessions.get(id); if (!s) throw new Error('Refused'); return fn(s, ...args); });
   for (const [name, fn] of Object.entries(shell)) ipcMain.handle('shell:' + name, (e, ...args) => { if (e.senderFrame !== win.webContents.mainFrame) throw new Error('Refused'); return fn(...args); });
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { label: 'File', submenu: [{ label: 'New Wallet', accelerator: 'CmdOrCtrl+N', click: () => go('new') }, { label: 'Open Wallet\u2026', accelerator: 'CmdOrCtrl+O', click: () => openFile() }, { label: 'Restore Wallet', click: () => go('restore') }, { type: 'separator' }, { label: 'Close Wallet', accelerator: 'CmdOrCtrl+W', click: async () => { if (active === null || page) return; shell.close(active); } }] }, { role: 'editMenu' }, { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] }, { role: 'windowMenu' }]));
   win = new BrowserWindow({ width: 1280, height: 920, minWidth: 720, minHeight: 560, show: app.isPackaged || !process.env.ZSIDE_SHOT, backgroundColor: '#121212', title: 'Veil', webPreferences: prefs('preload-shell.js') });
   lock(win.webContents); win.on('resize', layout); win.loadFile(path.join(__dirname, 'ui', 'shell.html'));
-  win.webContents.once('did-finish-load', home);
-  if (process.env.ZSIDE_SHOT && !app.isPackaged) win.setOpacity(0), win.showInactive(), require(NETWORK === 'regtest' ? (process.env.ZSIDE_TEST === 'create' ? './test/create' : './test/pay') : './test/drive')({ win, app, views, wallets });
+  win.webContents.once('did-finish-load', () => { home(); updates.start(); });
+  if (process.env.ZSIDE_SHOT && !app.isPackaged) win.setOpacity(0), win.showInactive(), require(NETWORK === 'regtest' ? (process.env.ZSIDE_TEST === 'create' ? './test/create' : './test/pay') : './test/drive')({ win, app, views, wallets, updates });
 });
 app.on('second-instance', () => { if (win) { win.restore(); win.focus(); } });
 // Before closing, let a payment finish and shut the zSide nodes down properly

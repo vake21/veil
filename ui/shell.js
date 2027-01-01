@@ -1,11 +1,12 @@
 // The tab bar, and the page that creates, restores and reopens wallets.
 'use strict';
-const bar = document.getElementById('bar'), page = document.getElementById('page');
+const bar = document.getElementById('bar'), banner = document.getElementById('banner'), page = document.getElementById('page');
 const el = (tag, props = {}, ...kids) => { const { on, ...rest } = props, n = document.createElement(tag); for (const [k, v] of Object.entries(rest)) if (v !== false && v != null) k === 'text' ? (n.textContent = v) : n.setAttribute(k, v === true ? '' : v); for (const [k, f] of Object.entries(on || {})) n.addEventListener(k, f); n.append(...kids); return n; };
 const blank = () => ({ name: '', mode: '', phrase: '', password: '', again: '' });
-let tabs = { active: null, page: null, open: [], folder: '', connected: false }, step = 'form', form = blank(), found = false, draft = null, drawn = '';
+let tabs = { active: null, page: null, open: [], folder: '', connected: false, version: '', update: null }, step = 'form', form = blank(), found = false, draft = null, drawn = '';
 
-function drawBar() { bar.replaceChildren(...tabs.open.map((t) => el('div', { class: 'tab', 'data-on': tabs.active === t.id }, el('button', { role: 'tab', text: t.name, title: t.name, 'aria-selected': String(tabs.active === t.id), on: { click: () => shell.select(t.id) } }), el('button', { class: 'x', text: '\u00d7', title: 'Close', 'aria-label': 'Close ' + t.name, on: { click: () => shell.close(t.id) } })))); }
+function drawBar() { bar.replaceChildren(...tabs.open.map((t) => el('div', { class: 'tab', 'data-on': tabs.active === t.id }, el('button', { role: 'tab', text: t.name, title: t.name, 'aria-selected': String(tabs.active === t.id), on: { click: () => shell.select(t.id) } }), el('button', { class: 'x', text: '\u00d7', title: 'Close', 'aria-label': 'Close ' + t.name, on: { click: () => shell.close(t.id) } }))), ...(tabs.update && !tabs.update.urgent ? [el('button', { class: 'up', text: 'Update available', title: 'Veil ' + tabs.update.version, on: { click: () => shell.page('update') } })] : []));
+  const urgent = tabs.update?.urgent; banner.hidden = !urgent; banner.replaceChildren(...(urgent ? [el('strong', { text: 'Important update' }), el('span', { text: urgent, title: urgent }), el('button', { text: 'See the update', on: { click: () => shell.page('update') } })] : [])); }
 
 const field = (label, value, change, extra = {}) => el('label', { class: 'f' }, label, el('input', { type: 'text', value, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', ...extra, on: { input: (e) => change(e.target.value) } }));
 const option = (group, value, title, text, now, pick) => { const i = el('input', { type: 'radio', name: group, value, on: { change: () => pick(value) } }); i.checked = now === value; return el('label', { class: 'o' }, i, el('span', {}, el('strong', { text: title }), el('span', { text }))); };
@@ -36,7 +37,7 @@ function phrasePage(t) {
 }
 
 async function drawPage() {
-  const t = tabs.open.find((x) => x.id === tabs.active), kind = tabs.page || (t ? t.state : 'home'), key = kind + ':' + (t?.id ?? '') + ':' + (tabs.page === 'new' ? step : ''); if (key === drawn) return; drawn = key;
+  const t = tabs.open.find((x) => x.id === tabs.active), kind = tabs.page || (t ? t.state : 'home'), key = kind + ':' + (t?.id ?? '') + ':' + (tabs.page === 'new' ? step : kind === 'update' ? tabs.update?.version : ''); if (key === drawn) return; drawn = key;
   const closeTab = () => button('Close tab', false, () => shell.close(t.id)), cancel = () => button('Cancel', false, () => { form = blank(); step = 'form'; draft = null; drawn = ''; shell.cancel(); });
   // Two password fields, with how strong the password is between them
   const pair = (what, name = () => t?.name) => { const m = meter(); return [secret(what, (v) => { form.password = v; m.update(v, name()); }), m.box, secret('Repeat the password', (v) => { form.again = v; })]; };
@@ -48,6 +49,8 @@ async function drawPage() {
   else if (kind === 'protect') show('Choose a password for \u201c' + t.name + '\u201d', ['Wallets are now kept as files, encrypted with a password. This puts \u201c' + t.name + '\u201d in ' + tabs.folder + '.', 'You need the password each time you open the wallet. If you forget it, only your 12 words can bring the wallet back.'], pair('Password'), run('Save wallet', () => shell.protect(t.id, form.password, form.again)));
   else if (kind === 'password') { let old = ''; const id = t.id; show('Change the password of \u201c' + t.name + '\u201d', 'Copies you made of the wallet file keep the old password.', [secret('Current password', (v) => { old = v; }), ...pair('New password')], run('Change password', async () => { const r = await shell.changePassword(id, old, form.password, form.again); if (!r.error) shell.select(id); return r; }), button('Cancel', false, () => shell.select(id))); }
   else if (kind === 'phrase') phrasePage(t);
+  else if (kind === 'update' && !tabs.update) show('Veil is up to date', 'You have version ' + tabs.version + '.', [], button('Back', true, () => shell.home()));
+  else if (kind === 'update') show('Veil ' + tabs.update.version + ' is available', ['You have version ' + tabs.version + '.'], [el('div', { class: 'notes', text: tabs.update.notes || 'No description was given.' }), el('p', { text: 'The button opens Veil\u2019s page on GitHub in your browser. Download the new version there, quit Veil, and replace the old app with the new one. Your wallets and labels are kept outside the app, so they stay where they are.' })], button('Open the download page', true, () => shell.download()), button('Not now', false, () => shell.home()));
   else if (kind === 'new' && step === 'words') show('Write down your recovery phrase', 'These 12 words can bring \u201c' + form.name.trim() + '\u201d back if you lose its file or forget its password. Write them on paper, in this order.', [
     wordList(draft.words),
     el('div', { class: 'warn', text: 'You can see them again in Settings with your password, but only paper helps if you lose the file or forget the password. Anyone who sees them can take the coins, so do not photograph them or type them anywhere else.' })], button('I wrote them down', true, () => { step = 'check'; drawPage(); }), cancel());

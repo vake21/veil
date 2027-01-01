@@ -16,6 +16,7 @@ Veil follows the layout of the eCash Nest wallet (based on Sparrow), adapted for
 - **Label everything.** Label transactions, coins and addresses. Labels carry over as they do in eCash Nest: a payment labelled "Rent" leaves change labelled "Rent (change)". You can export your labels to a file and import them again.
 - **Stay protected from common mistakes.** Veil checks every address and amount before you send, and lets each payment be confirmed only once.
 - **Keep several wallets.** Each wallet opens in its own tab. Create, open, restore and close wallets from the File menu.
+- **Know about new versions.** Veil shows an "Update available" button when a new version is released, and a red bar when an update is important. It never downloads or installs anything by itself.
 
 ## Your wallet is yours
 
@@ -23,7 +24,7 @@ Veil follows the layout of the eCash Nest wallet (based on Sparrow), adapted for
 - **Easy to back up, two ways.**
   - **12-word recovery phrase:** written down when you create the wallet, it brings back all your coins on any computer, even if the file is lost. Veil checks that you wrote it down correctly. It is also kept inside the encrypted wallet file, so that Settings can show it again after asking for your password.
   - **The wallet file:** copy it to a USB stick or another computer to keep your labels and history too. It stays encrypted wherever you put it.
-- **No account, no sign-up.** Veil talks only to the zSide network and the eCash source you choose.
+- **No account, no sign-up.** Veil talks only to the zSide network and the eCash source you choose. Once a day it also asks GitHub whether there is a new version, which you can switch off in Settings. GitHub can see your internet address, but nothing about your wallets.
 
 ## Connect the way you like
 

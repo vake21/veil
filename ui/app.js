@@ -63,7 +63,7 @@ const flow = (t) => {
 const qrOf = (text) => { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createDataURL(6, 0); };
 
 function values() {
-  const s = state, d = data || { txs: [], coins: [], addrs: [], missing: { count: 0 } }, go = (view) => () => { if (s.sending) return; set({ view, copied: '', review: null, notice: '', quote: {} }); quote(); if (view === 'move') loadDeposit(); if (view === 'settings') loadStatus(); };
+  const s = state, d = data || { txs: [], coins: [], addrs: [], missing: { count: 0 } }, go = (view) => () => { if (s.sending) return; set({ view, copied: '', review: null, notice: '', quote: {} }); quote(); if (view === 'move') loadDeposit(); if (view === 'settings') { loadStatus(); wallet.about().then((about) => set({ about, aboutText: '' })); } };
   const lab = (k) => labels[k] ?? '', setLab = (k) => (e) => { labels[k] = e.target.value; wallet.setLabel(k, e.target.value, false); draw(); }, carry = (k) => async (e) => { labels = (await wallet.setLabel(k, e.target.value, true)) || labels; draw(); };
   const txName = (t) => lab('tx:' + t.id) || t.title, sum = (xs) => xs.reduce((a, c) => a + c.value, 0), of = (type) => d.coins.filter((c) => c.type === type);
   const sorted = (view, rows) => { const [k, dir] = s.sort[view], v = (r) => (typeof r[k] === 'string' ? r[k].toLowerCase() : r[k]); return rows.sort((a, b) => (v(a) < v(b) ? -dir : v(a) > v(b) ? dir : (a.i - b.i) * dir)); };
@@ -120,6 +120,8 @@ function values() {
     servers: s.servers || [], server: s.server, srvText: s.srvText || '', srvColor: s.srvOk ? P : '#ffdf9e', srvBusy: !!s.srvBusy, srvNote: 'Your wallet\u2019s zSide node gets blocks from this server. It also always contacts zSide\u2019s built-in servers, which include the original one, so choosing the eCash Meter server adds a second, always-on source.',
     setServer: async (e) => { const id = e.target.value; set({ server: id, srvText: 'Saving\u2026', srvOk: false }); const r = await wallet.setServer(id); set({ srvText: r.error || 'Saved. Use Test to check the connection.', srvOk: !r.error }); },
     testServer: async () => { set({ srvBusy: true, srvText: 'Testing\u2026 (up to 15 seconds)', srvOk: false }); const r = await wallet.testServer(s.server); set({ srvBusy: false, srvText: r.error || (r.ok ? 'Connected' : r.why), srvOk: !!r.ok }); }, testConn: loadStatus, connError: s.connError, zColor, zText, eColor, eText,
+    ab: s.about || { version: '', latest: null }, abBusy: !!s.abBusy, abText: s.aboutText || (!s.about ? '' : s.about.latest ? 'Veil ' + s.about.latest + ' is available.' : s.about.at ? 'No newer version. Last checked ' + when(s.about.at / 1000) + '.' : 'Not checked yet.'), showUpdate: () => wallet.showUpdate(),
+    checkUpdate: async () => { set({ abBusy: true, aboutText: 'Checking\u2026' }); const about = await wallet.checkUpdate(); set({ about, abBusy: false, aboutText: about.error || '' }); }, autos: [[true, 'On'], [false, 'Off']].map(([v, label]) => ({ label, on: s.about?.auto === v, bg: s.about?.auto === v ? on : off, go: async () => set({ about: await wallet.autoUpdate(v) }) })),
     look: lookForCoins, looking: s.looking, lookText: s.lookText,
     expLabels: async () => set({ labelText: await wallet.exportLabels() }), impLabels: async () => { const labelText = await wallet.importLabels(); labels = await wallet.labels(); set({ labelText }); }, labelText: s.labelText,
   };
