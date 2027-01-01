@@ -1,8 +1,12 @@
+<img src="ui/logo.svg" alt="The Veil logo: a V-shaped shield of green cloth over gold" width="120">
+
 # Veil
 
 **A simple, friendly Mac wallet for zSide, the private sidechain of eCash.**
 
 zSide lets you keep coins either public, like ordinary eCash, or private, where amounts and addresses are hidden. Veil is built for simplicity and a good user experience. It puts everyday tasks in clear tabs, uses plain language and makes no assumption that you know how sidechains work. Your coins, your labels and your history are always one click away.
+
+Everywhere in Veil, green means private and amber means public, so you can see at a glance which is which.
 
 Veil follows the layout of the eCash Nest wallet (based on Sparrow), adapted for zSide's public and private coins. It is only a wallet: no block explorer, no console and no mining tools.
 
@@ -12,7 +16,7 @@ Veil follows the layout of the eCash Nest wallet (based on Sparrow), adapted for
 - **Make coins private or public.** Move public coins into private ones, or turn private coins back into public ones, in a couple of clicks. Veil shows which coins will be used and what stays public.
 - **Move coins between eCash and zSide.** Get a deposit address to bring ECX from eCash onto zSide, and withdraw back to any eCash address. Veil shows how many eCash blocks remain before a deposit can be spent.
 - **See everything clearly.** A Transactions tab with your private transactions on one side and your public ones, deposits and withdrawals on the other; click any transaction to see its inputs, outputs, amount, fee and your balance afterwards. A Coins tab lists every coin, private ones on one side and public ones on the other, with its date, label and whether it can be spent yet. An Addresses tab lists the addresses you have used, then the next ones you can use.
-- **Choose your coins.** For public payments and withdrawals, you can pick exactly which coins to spend, as in eCash Nest. Private coins are always chosen for you, which keeps them private.
+- **Choose your coins.** For public payments and withdrawals, you can pick exactly which coins to spend, as in eCash Nest. To withdraw everything, press Max. Private coins are always chosen for you, which keeps them private.
 - **Label everything.** Label transactions, coins and addresses. Labels carry over as they do in eCash Nest: a payment labelled "Rent" leaves change labelled "Rent (change)". You can export your labels to a file and import them again.
 - **Stay protected from common mistakes.** Veil checks every address and amount before you send, and lets each payment be confirmed only once.
 - **Keep several wallets.** Each wallet opens in its own tab. Create, open, restore and close wallets from the File menu.
@@ -49,10 +53,12 @@ Veil is new. It is not yet signed by Apple or reviewed by anyone outside the pro
 - The BitWindow tab shows the wallet inside BitWindow instead, through the zSide node on `127.0.0.1:6098`.
 - eCash data comes from an enforcer: BitWindow's (`127.0.0.1:50051`), your own, or the public one at seed.ecash.eu.com. `src/relay.js` sits between the node and an enforcer on the internet and repeats failed requests, because the node starts its first sync over at any single failure.
 - `src/node.js` lists every node command the app may use. `src/history.js` rebuilds the history and has no network access. `src/spend.js` prepares payments: amounts, addresses, coin choice and the exact transaction to sign. A payment is fixed on the review page and can be confirmed once. `src/labels.js` carries labels over.
+- `src/update.js` asks GitHub for the latest release. A release counts only if its tag looks like `v1.2.3`, matching the version in `package.json`, and it is not a draft or pre-release. A line in the release notes that starts with `Urgent:` shows the red bar with that text.
+- The logo is `ui/logo.svg`; the app icon is made from `build/icon.svg`.
 - `ZSIDE_SHOT=folder npx electron . --user-data-dir=folder/data` clicks through every page and saves pictures. They show the real wallet, so do not share them.
 - `test/create.js` creates, uses, reopens and restores wallets through the screens. `test/pay.js` makes every kind of payment through the screens. Both only run on a private practice chain (`ZSIDE_NET=regtest`).
 
-Includes Open Sans and Inconsolata (SIL Open Font License / Apache 2.0) and qrcode-generator by Kazuhiko Arase (MIT), plus noble-hashes and scure-base by Paul Miller (MIT).
+Includes Open Sans and Inconsolata (SIL Open Font License / Apache 2.0) and qrcode-generator by Kazuhiko Arase (MIT), plus noble-hashes, scure-base and scure-bip39 by Paul Miller (MIT), hash-wasm by Dani Biró (MIT) and zxcvbn by Dropbox (MIT).
 
 ## License
 
