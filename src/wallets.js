@@ -3,7 +3,7 @@
 'use strict';
 const dns = require('dns').promises;
 const fs = require('node:fs'), path = require('node:path'), { randomUUID } = require('node:crypto');
-const { connect } = require('./node'), { Wallet, Store } = require('./wallet'), { Runner } = require('./runner'), { Engine } = require('./engine'), vault = require('./vault');
+const { connect } = require('./node'), { Wallet, Store } = require('./wallet'), { Runner } = require('./runner'), { Engine } = require('./engine'), vault = require('./vault'), phrases = require('./phrase'), passwords = require('./password');
 
 // zSide servers a wallet's own node can sync from. The node always also contacts zSide's built-in seed peers,
 // which include the original server; choosing the eCash Meter server adds a second, always-on one.
@@ -13,6 +13,8 @@ const SERVERS = [
 ];
 const LOCAL = 'http://127.0.0.1:50051', PUBLIC = 'https://seed.ecash.eu.com/enforcer', ZSIDE = 'http://127.0.0.1:6098', NOWHERE = 'http://127.0.0.1:9';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), DATA = 'wallet-data.json', KEYS = 'wallet.mdb/data.mdb', SEED = 'first-start', KEPT = 'kept.json';
+// The recovery phrase, to show it again. It only exists inside the encrypted file and is never unpacked: readFiles and writeFiles leave it out.
+const WORDS = 'recovery-phrase';
 const isLocal = (u) => ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname);
 // The zSide node holds the keys and has no password, so it must be on this computer. An enforcer elsewhere has to use an encrypted address.
 function checkAddresses({ zside, enforcer }) {
@@ -20,7 +22,6 @@ function checkAddresses({ zside, enforcer }) {
   if (z.protocol !== 'http:' || !isLocal(z)) throw new Error('The zSide node holds your keys, so it has to run on this computer.');
   if (!(e.protocol === 'https:' || (e.protocol === 'http:' && isLocal(e)))) throw new Error('An enforcer on another computer needs an https address.');
 }
-const passwordProblem = (p, again) => (String(p ?? '').length < 8 ? 'Use a password of at least 8 characters.' : p !== again ? 'The two passwords are not the same.' : '');
 const readFiles = (dir) => Object.fromEntries([DATA, KEYS, SEED].filter((n) => fs.existsSync(path.join(dir, n))).map((n) => [n, fs.readFileSync(path.join(dir, n))]));
 const writeFiles = (dir, files) => { for (const n of [DATA, KEYS, SEED]) if (files[n]) { fs.mkdirSync(path.dirname(path.join(dir, n)), { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(dir, n), files[n], { mode: 0o600 }); } };
 
@@ -64,12 +65,28 @@ class Session {
   async idle() { this.leaving = true; while (this.wallet.sending || this.busy || this.looking) await wait(30); }
   detach() { this.attach(NOWHERE); this.wallet.plans.clear(); }
   // Encrypts the wallet into its file, and only then removes the unpacked copy
-  async lockAway() { this.store.after = null; clearTimeout(this.keeping); this.keeping = null; delete this.store.data.open; this.store.save(); vault.save(this.entry.file, this.entry.id, this.key, readFiles(this.work)); this.store.instead = () => this.saveData(); const gone = this.work + '.old'; fs.rmSync(gone, { recursive: true, force: true }); fs.renameSync(this.work, gone); fs.rmSync(gone, { recursive: true, force: true }); }
+  async lockAway() { this.store.after = null; clearTimeout(this.keeping); this.keeping = null; delete this.store.data.open; this.store.save(); vault.save(this.entry.file, this.entry.id, this.key, { ...readFiles(this.work), ...this.keptWords() }); this.store.instead = () => this.saveData(); const gone = this.work + '.old'; fs.rmSync(gone, { recursive: true, force: true }); fs.renameSync(this.work, gone); fs.rmSync(gone, { recursive: true, force: true }); }
+  keptWords() { let f = this.base; if (!f) try { f = vault.load(this.entry.file, this.key); } catch { /* cannot be read */ } return f?.[WORDS] ? { [WORDS]: f[WORDS] } : {}; }
+  // The recovery phrase, for whoever knows the password. Wallets from before 0.5.32 do not have it in their file.
+  async words(password) {
+    if (!this.own) return { error: 'BitWindow keeps the recovery phrase of this wallet.' };
+    let f; try { f = (await vault.open(this.entry.file, password)).files; } catch (e) { return { error: e.message }; }
+    return f[WORDS] ? { words: f[WORDS].toString().split(' ') } : { missing: true };
+  }
+  // Adds the phrase to an older wallet, if it is the one its keys were made from
+  async addWords(password, text) {
+    if (!this.own) return { error: 'BitWindow keeps the recovery phrase of this wallet.' };
+    const error = phrases.problem(text), words = phrases.clean(text); if (error) return { error };
+    let f; try { f = (await vault.open(this.entry.file, password)).files; } catch (e) { return { error: e.message }; }
+    if (!(f[KEYS] ? f[KEYS].includes(phrases.seed(words)) : f[SEED]?.toString() === words)) return { error: 'These words belong to a different wallet.' };
+    vault.save(this.entry.file, this.entry.id, this.key, { ...vault.load(this.entry.file, this.key), [WORDS]: Buffer.from(words) });
+    if (this.base) this.base = { ...this.base, [WORDS]: Buffer.from(words) }; if (this.store.after) { this.kept = null; this.keep(); } return { words: words.split(' ') };
+  }
   // A label typed just before switching tabs
   saveData() { const data = Buffer.from(JSON.stringify(this.store.data)); if (fs.existsSync(this.work)) return fs.writeFileSync(path.join(this.work, DATA), data, { mode: 0o600 }); vault.save(this.entry.file, this.entry.id, this.key, { ...vault.load(this.entry.file, this.key), [DATA]: data }); }
   async changePassword(now, next, again) {
     try { await vault.open(this.entry.file, now); } catch (e) { return { error: e.message }; }
-    const error = passwordProblem(next, again); if (error) return { error };
+    const error = passwords.problem(next, again, this.entry.name); if (error) return { error };
     const key = await vault.newKey(next); vault.save(this.entry.file, this.entry.id, key, vault.load(this.entry.file, this.key)); this.key = key; if (this.store.after) { this.kept = null; this.keep(); } return {};
   }
 
@@ -219,9 +236,9 @@ class Wallets {
     this.sessions.set(id, new Session(e, this, key)); return {};
   }
   async add({ name, phrase, mode, restore, password, again }) {
-    const error = this.nameProblem(name, this.fileFor(name)) || passwordProblem(password, again); if (error) return { error };
+    const error = this.nameProblem(name, this.fileFor(name)) || passwords.problem(password, again, name); if (error) return { error };
     if (mode) { this.file.data.connection = { mode: mode === 'public' ? 'public' : 'bitwindow' }; }
-    const id = randomUUID(), file = this.fileFor(name), key = await vault.newKey(password); vault.save(file, id, key, { [SEED]: Buffer.from(phrase), [DATA]: Buffer.from(JSON.stringify(restore ? { restore: true } : {})) });
+    const id = randomUUID(), file = this.fileFor(name), key = await vault.newKey(password); vault.save(file, id, key, { [SEED]: Buffer.from(phrase), [WORDS]: Buffer.from(phrase), [DATA]: Buffer.from(JSON.stringify(restore ? { restore: true } : {})) });
     const e = { id, name: name.trim(), kind: 'app', open: true, file }; this.list.push(e); this.file.save(); this.sessions.set(id, new Session(e, this, key)); return { id };
   }
   openFile(file) { const id = vault.idOf(file), had = this.list.find((w) => w.id === id); if (had) { had.open = true; if (!fs.existsSync(had.file)) { had.file = file; had.name = path.basename(file, vault.EXT); this.file.save(); } this.file.save(); return id; } this.list.push({ id, name: path.basename(file, vault.EXT), kind: 'app', open: true, file }); this.file.save(); return id; }
@@ -238,11 +255,11 @@ class Wallets {
 
   // A wallet from version 0.3 had its own blockchain and no password. The original is kept until the new one works.
   async protect(id, password, again) {
-    const e = this.entry(id), error = passwordProblem(password, again); if (error) return { error }; if (e.file) return { error: 'This wallet already has a password.' };
+    const e = this.entry(id), error = passwords.problem(password, again, e.name); if (error) return { error }; if (e.file) return { error: 'This wallet already has a password.' };
     const { home } = this.options, dir = path.join(home, 'wallets', id), data = JSON.parse(fs.readFileSync(path.join(dir, DATA), 'utf8')), shared = path.join(home, 'chain');
     if (!fs.existsSync(path.join(dir, 'wallet', KEYS)) && !fs.existsSync(path.join(dir, SEED))) return { error: 'The keys of this wallet could not be found.' };
     let name = e.name.replace(/[/:\\]/g, '-').replace(/^\.+/, '') || 'Wallet'; for (let i = 2; fs.existsSync(this.fileFor(name)); i++) name = e.name + ' ' + i;
-    const files = { ...readFiles(path.join(dir, 'wallet')), [DATA]: Buffer.from(JSON.stringify(data)) }; if (fs.existsSync(path.join(dir, SEED))) files[SEED] = fs.readFileSync(path.join(dir, SEED));
+    const files = { ...readFiles(path.join(dir, 'wallet')), [DATA]: Buffer.from(JSON.stringify(data)) }; if (fs.existsSync(path.join(dir, SEED))) files[WORDS] = files[SEED] = fs.readFileSync(path.join(dir, SEED));
     const key = await vault.newKey(password); vault.save(this.fileFor(name), id, key, files);
     await Runner.clearLeftover(dir); if (!fs.existsSync(shared) && fs.existsSync(path.join(dir, 'chain'))) { fs.renameSync(path.join(dir, 'chain'), shared); if (data.seen && !data.restore) fs.writeFileSync(this.engine.readyFile, ''); }
     if (!this.file.data.connection && data.connection) this.file.data.connection = data.connection;

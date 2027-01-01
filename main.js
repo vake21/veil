@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, WebContentsView, ipcMain, dialog, Menu, clipboard, shell: finder } = require('electron');
 const fs = require('node:fs'), path = require('node:path');
-const { connect } = require('./src/node'), { Wallets, status, say, checkAddresses } = require('./src/wallets'), phrase = require('./src/phrase'), labels = require('./src/labels'), { newSpelling } = require('./src/spend');
+const { connect } = require('./src/node'), { Wallets, status, say, checkAddresses } = require('./src/wallets'), phrase = require('./src/phrase'), passwords = require('./src/password'), labels = require('./src/labels'), { newSpelling } = require('./src/spend');
 
 // 'regtest' is a private practice chain with fake coins, for testing only
 const NETWORK = !app.isPackaged && process.env.ZSIDE_NET === 'regtest' ? 'regtest' : 'mainnet', TABS = 52;
@@ -33,6 +33,7 @@ const pages = {
   rename: (s, name) => { const r = wallets.rename(s.entry.id, name); if (!r.error) tellTabs(); return r; },
   closeWallet: (s) => closeTab(s.entry.id),
   changePassword: (s) => { go('password', s.entry.id); },
+  showPhrase: (s) => { if (s.own) go('phrase', s.entry.id); },
   showFile: (s) => { if (s.entry.file) finder.showItemInFolder(s.entry.file); },
   exportLabels: async (s) => { const r = await dialog.showSaveDialog(win, { defaultPath: s.entry.name.replace(/[/:\\]/g, '-') + ' labels.json' }); if (r.canceled) return ''; fs.writeFileSync(r.filePath, JSON.stringify(s.store.get('labels', {}), null, 2)); return 'Labels saved.'; },
   importLabels: async (s) => {
@@ -46,7 +47,7 @@ const shell = {
   select: (id) => select(id),
   detect: async () => (await status(connect({ zside: 'http://127.0.0.1:9', enforcer: wallets.options.enforcer }))).enforcer.ok,
   // Checks the form, then makes the 12 words. They stay in memory until the wallet is created.
-  begin: (f) => { const error = wallets.nameProblem(f.name, wallets.fileFor(f.name)) || (String(f.password).length < 8 ? 'Use a password of at least 8 characters.' : f.password !== f.again ? 'The two passwords are not the same.' : ''); if (error) return { error }; draft = { ...f, phrase: phrase.create(), quiz: phrase.quiz() }; return { words: draft.phrase.split(' '), quiz: draft.quiz }; },
+  begin: (f) => { const error = wallets.nameProblem(f.name, wallets.fileFor(f.name)) || passwords.problem(f.password, f.again, f.name); if (error) return { error }; draft = { ...f, phrase: phrase.create(), quiz: phrase.quiz() }; return { words: draft.phrase.split(' '), quiz: draft.quiz }; },
   create: async (answers) => { if (!draft) return { error: 'Start again.' }; const w = draft.phrase.split(' '); if (!draft.quiz.every((n, i) => phrase.clean(answers[i]) === w[n])) return { error: 'Those words do not match. Go back and check what you wrote down.' }; const r = await wallets.add(draft); if (!r.error) { draft = null; select(r.id); } return r; },
   cancel: () => { draft = null; home(); },
   restore: async (f) => { const error = phrase.problem(f.phrase); if (error) return { error }; const r = await wallets.add({ ...f, phrase: phrase.clean(f.phrase), restore: true }); if (!r.error) select(r.id); return r; },
@@ -55,6 +56,9 @@ const shell = {
   unlock: async (id, password) => { const r = await wallets.unlock(id, password); if (!r.error) select(id); return r; },
   protect: async (id, a, b) => { const r = await wallets.protect(id, a, b); if (!r.error) select(id); return r; },
   changePassword: (id, a, b, c) => wallets.session(id).changePassword(a, b, c),
+  strength: (password, name) => passwords.strength(password, name),
+  words: (id, password) => wallets.session(id).words(password),
+  addWords: (id, password, text) => wallets.session(id).addWords(password, text),
   close: async (id) => { const r = await closeTab(id); if (r.error) dialog.showMessageBox(win, { message: 'This wallet cannot be closed yet.', detail: r.error }); },
 };
 

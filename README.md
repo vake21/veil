@@ -19,9 +19,9 @@ Veil follows the layout of the eCash Nest wallet (based on Sparrow), adapted for
 
 ## Your wallet is yours
 
-- **Protected with a password.** Every wallet is a single file in `~/Veil Wallets`, encrypted with your password. Veil uses the same strong password protection as Sparrow and eCash Nest (Argon2id and AES-256-GCM). Without the password, the file cannot be read.
+- **Protected with a password.** Every wallet is a single file in `~/Veil Wallets`, encrypted with your password. Veil uses the same strong password protection as Sparrow and eCash Nest (Argon2id and AES-256-GCM). Without the password, the file cannot be read. Every wallet needs a password, and it has to be a strong one: Veil estimates how many guesses it would take with [zxcvbn](https://github.com/dropbox/zxcvbn) and only accepts its highest score.
 - **Easy to back up, two ways.**
-  - **12-word recovery phrase:** written down when you create the wallet, it brings back all your coins on any computer, even if the file is lost. Veil checks that you wrote it down correctly and never stores it.
+  - **12-word recovery phrase:** written down when you create the wallet, it brings back all your coins on any computer, even if the file is lost. Veil checks that you wrote it down correctly. It is also kept inside the encrypted wallet file, so that Settings can show it again after asking for your password.
   - **The wallet file:** copy it to a USB stick or another computer to keep your labels and history too. It stays encrypted wherever you put it.
 - **No account, no sign-up.** Veil talks only to the zSide network and the eCash source you choose.
 

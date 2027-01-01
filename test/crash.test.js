@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), vault = require('../src/vault'), { Wallets } = require('../src/wallets');
-const PW = 'practice password', wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const PW = 'practice otter violin gravel', wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const start = (home) => new Wallets({ home, folder: path.join(home, 'Veil Wallets'), network: 'regtest', binary: '/nowhere' });
 // A wallet in use, with a keys folder that has moved on since the file was saved
 async function inUse() {
@@ -27,6 +27,6 @@ test('a wallet file that cannot be read is never written over, and the copy in u
   s.unpack(); assert.equal(s.base, null); s.keep(); clearTimeout(s.keeping); await start(home).cleanUp(); assert.ok(fs.existsSync(s.work)); assert.ok(id);
 });
 test('renaming and a new password while in use still allow the clean-up', async () => {
-  const { home, w, id, s } = await inUse(); assert.deepEqual(w.rename(id, 'B'), {}); assert.deepEqual(await s.changePassword(PW, 'another password', 'another password'), {}); clearTimeout(s.keeping);
-  const n = start(home); await n.cleanUp(); assert.deepEqual(fs.readdirSync(path.join(home, 'open')), []); assert.deepEqual(await n.unlock(id, 'another password'), {});
+  const { home, w, id, s } = await inUse(); assert.deepEqual(w.rename(id, 'B'), {}); assert.deepEqual(await s.changePassword(PW, 'another otter violin gravel', 'another otter violin gravel'), {}); clearTimeout(s.keeping);
+  const n = start(home); await n.cleanUp(); assert.deepEqual(fs.readdirSync(path.join(home, 'open')), []); assert.deepEqual(await n.unlock(id, 'another otter violin gravel'), {});
 });
