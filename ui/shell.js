@@ -5,7 +5,7 @@ const el = (tag, props = {}, ...kids) => { const { on, ...rest } = props, n = do
 const blank = () => ({ name: '', mode: '', phrase: '', password: '', again: '' });
 let tabs = { active: null, page: null, open: [], folder: '', connected: false, version: '', update: null }, step = 'form', form = blank(), found = false, draft = null, drawn = '';
 
-function drawBar() { bar.replaceChildren(...tabs.open.map((t) => el('div', { class: 'tab', 'data-on': tabs.active === t.id }, el('button', { role: 'tab', text: t.name, title: t.name, 'aria-selected': String(tabs.active === t.id), on: { click: () => shell.select(t.id) } }), el('button', { class: 'x', text: '\u00d7', title: 'Close', 'aria-label': 'Close ' + t.name, on: { click: () => shell.close(t.id) } }))), ...(tabs.update && !tabs.update.urgent ? [el('button', { class: 'up', text: 'Update available', title: 'Veil ' + tabs.update.version, on: { click: () => shell.page('update') } })] : []));
+function drawBar() { bar.replaceChildren(el('img', { class: 'mark', src: 'logo.svg', alt: 'Veil' }), ...tabs.open.map((t) => el('div', { class: 'tab', 'data-on': tabs.active === t.id }, el('button', { role: 'tab', text: t.name, title: t.name, 'aria-selected': String(tabs.active === t.id), on: { click: () => shell.select(t.id) } }), el('button', { class: 'x', text: '\u00d7', title: 'Close', 'aria-label': 'Close ' + t.name, on: { click: () => shell.close(t.id) } }))), ...(tabs.update && !tabs.update.urgent ? [el('button', { class: 'up', text: 'Update available', title: 'Veil ' + tabs.update.version, on: { click: () => shell.page('update') } })] : []));
   const urgent = tabs.update?.urgent; banner.hidden = !urgent; banner.replaceChildren(...(urgent ? [el('strong', { text: 'Important update' }), el('span', { text: urgent, title: urgent }), el('button', { text: 'See the update', on: { click: () => shell.page('update') } })] : [])); }
 
 const field = (label, value, change, extra = {}) => el('label', { class: 'f' }, label, el('input', { type: 'text', value, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', ...extra, on: { input: (e) => change(e.target.value) } }));
@@ -36,6 +36,9 @@ function phrasePage(t) {
   ask();
 }
 
+// The logo above the title of the pages someone starts on
+const withLogo = () => page.prepend(el('img', { class: 'logo', src: 'logo.svg', alt: '' }));
+
 async function drawPage() {
   const t = tabs.open.find((x) => x.id === tabs.active), kind = tabs.page || (t ? t.state : 'home'), key = kind + ':' + (t?.id ?? '') + ':' + (tabs.page === 'new' ? step : kind === 'update' ? tabs.update?.version : ''); if (key === drawn) return; drawn = key;
   const closeTab = () => button('Close tab', false, () => shell.close(t.id)), cancel = () => button('Cancel', false, () => { form = blank(); step = 'form'; draft = null; drawn = ''; shell.cancel(); });
@@ -43,8 +46,8 @@ async function drawPage() {
   const pair = (what, name = () => t?.name) => { const m = meter(); return [secret(what, (v) => { form.password = v; m.update(v, name()); }), m.box, secret('Repeat the password', (v) => { form.again = v; })]; };
   if (kind !== 'new' && kind !== 'restore') form = blank();
   if (kind === 'open') page.replaceChildren();
-  else if (kind === 'home') show('Veil', 'No wallet is open.', [], button('New wallet', true, () => shell.page('new')), button('Open wallet\u2026', false, () => shell.open()), button('Restore wallet', false, () => shell.page('restore')));
-  else if (kind === 'locked') show('Open \u201c' + t.name + '\u201d', '', [secret('Password', (v) => { form.password = v; })], run('Open', () => shell.unlock(t.id, form.password)), closeTab());
+  else if (kind === 'home') show('Veil', 'No wallet is open.', [], button('New wallet', true, () => shell.page('new')), button('Open wallet\u2026', false, () => shell.open()), button('Restore wallet', false, () => shell.page('restore'))), withLogo();
+  else if (kind === 'locked') show('Open \u201c' + t.name + '\u201d', '', [secret('Password', (v) => { form.password = v; })], run('Open', () => shell.unlock(t.id, form.password)), closeTab()), withLogo();
   else if (kind === 'missing') show('\u201c' + t.name + '\u201d was not found', ['The wallet file is not where it was: ' + t.file, 'If you moved it, open it from its new place. If it is gone, restore the wallet from its recovery phrase.'], [], button('Open wallet\u2026', true, () => shell.open()), button('Restore wallet', false, () => shell.page('restore')), closeTab());
   else if (kind === 'protect') show('Choose a password for \u201c' + t.name + '\u201d', ['Wallets are now kept as files, encrypted with a password. This puts \u201c' + t.name + '\u201d in ' + tabs.folder + '.', 'You need the password each time you open the wallet. If you forget it, only your 12 words can bring the wallet back.'], pair('Password'), run('Save wallet', () => shell.protect(t.id, form.password, form.again)));
   else if (kind === 'password') { let old = ''; const id = t.id; show('Change the password of \u201c' + t.name + '\u201d', 'Copies you made of the wallet file keep the old password.', [secret('Current password', (v) => { old = v; }), ...pair('New password')], run('Change password', async () => { const r = await shell.changePassword(id, old, form.password, form.again); if (!r.error) shell.select(id); return r; }), button('Cancel', false, () => shell.select(id))); }
@@ -63,6 +66,7 @@ async function drawPage() {
       ...(tabs.connected ? [] : [el('fieldset', {}, el('legend', { text: 'Get eCash data from' }), option('mode', 'bitwindow', 'BitWindow', found ? 'Found on this computer. Most private, but BitWindow has to be open.' : 'Not running right now. BitWindow has to be open while you use your wallets.', form.mode, (v) => { form.mode = v; }), option('mode', 'public', 'Public server', 'Works without BitWindow. The server can see your internet address, but not your keys, addresses or balance.', form.mode, (v) => { form.mode = v; })),
         el('p', { text: 'The first wallet downloads the blockchain, about 2 GB. All your wallets share it.' })])],
     restoring ? run('Restore wallet', () => shell.restore(form)) : run('Continue', async () => { const r = await shell.begin(form); if (r.error) return r; draft = r; step = 'words'; drawPage(); }), cancel());
+    withLogo();
   }
 }
 const take = (t) => { tabs = t; drawBar(); drawPage(); };
