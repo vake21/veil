@@ -40,9 +40,35 @@ zSide needs information from the eCash blockchain. Veil gives you three choices,
 
 Veil includes its own zSide node and keeps it in sync for you. All your wallets share it and one copy of the zSide blockchain, so opening another wallet takes seconds, not gigabytes. You can also open the wallet inside BitWindow in a Veil tab.
 
+## Download
+
+Get Veil from the [releases page](https://github.com/vake21/veil/releases/latest). It runs on Macs with Apple silicon (M1 and newer) and macOS 13 or later.
+
+1. Download `Veil-<version>-macos-arm64.zip`, open it, and move **Veil** to your Applications folder.
+2. Open Veil. It is not signed by Apple yet, so macOS blocks it the first time. Click **Done**, not Move to Trash.
+3. Open **System Settings > Privacy & Security**, scroll down, and click **Open Anyway** next to Veil. You only do this once for each version.
+
+To update, quit Veil and replace the app with the new one. Your wallets and labels are kept outside the app.
+
+### Check the download
+
+Because Apple does not vouch for Veil, please check that your download is the real one. Every release is signed with the release key in [`release-key.asc`](release-key.asc). With [GPG](https://gpgtools.org) installed, download the zip, `SHA256SUMS`, `SHA256SUMS.asc` and `release-key.asc` into one folder and run there:
+
+```bash
+gpg --import release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+shasum -a 256 --check --ignore-missing SHA256SUMS
+```
+
+The second command must say "Good signature" and show this fingerprint, and the third must say "OK" for the zip:
+
+`18DC FBE8 E248 B2BE CA80  8A00 0E66 5934 BE29 0047`
+
+GPG may also warn that the key is not certified with a trusted signature. That is normal: it means you have not told GPG that you trust this key. The same key signs eCash Nest and ECX Signer.
+
 ## Status
 
-Veil is new. It is not yet signed by Apple or reviewed by anyone outside the project, so please use it with small amounts. It runs on Apple Silicon Macs (M1 and newer). There is no ready-made download yet; for now, build it from source as described below.
+Veil is new. It is not signed by Apple or reviewed by anyone outside the project, so please use it with small amounts.
 
 ## For developers
 
@@ -58,7 +84,7 @@ Veil is new. It is not yet signed by Apple or reviewed by anyone outside the pro
 - `ZSIDE_SHOT=folder npx electron . --user-data-dir=folder/data` clicks through every page and saves pictures. They show the real wallet, so do not share them.
 - `test/create.js` creates, uses, reopens and restores wallets through the screens. `test/pay.js` makes every kind of payment through the screens. Both only run on a private practice chain (`ZSIDE_NET=regtest`).
 
-Includes Open Sans and Inconsolata (SIL Open Font License / Apache 2.0) and qrcode-generator by Kazuhiko Arase (MIT), plus noble-hashes, scure-base and scure-bip39 by Paul Miller (MIT), hash-wasm by Dani Biró (MIT) and zxcvbn by Dropbox (MIT).
+Includes Open Sans and Inconsolata (SIL Open Font License) and qrcode-generator by Kazuhiko Arase (MIT), plus noble-hashes, scure-base and scure-bip39 by Paul Miller (MIT), hash-wasm by Dani Biró (MIT) and zxcvbn by Dropbox (MIT). Their licences are in `licenses/` and inside the app.
 
 ## License
 

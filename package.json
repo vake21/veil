@@ -1,7 +1,7 @@
 {
   "name": "veil",
   "productName": "Veil",
-  "version": "0.5.42",
+  "version": "0.6.0",
   "description": "Veil: an easy wallet for zSide, the private sidechain of eCash",
   "main": "main.js",
   "private": true,
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
-    "pack": "electron-packager . Veil --out=dist --overwrite --extra-resource=build/thunder-orchard --extra-resource=build/thunder-orchard-LICENSE.txt --icon=build/icon.icns --app-bundle-id=com.mergemined.veil --ignore=\"^/(dist|test|build)\" && codesign --force --deep --sign - \"dist/Veil-darwin-arm64/Veil.app\""
+    "pack": "electron-packager . Veil --out=dist --overwrite --extra-resource=build/thunder-orchard --extra-resource=build/thunder-orchard-LICENSE.txt --icon=build/icon.icns --app-bundle-id=com.mergemined.veil --ignore=\"^/(dist|test|build|licenses|release-key.asc)\" && mkdir -p dist/Veil-darwin-arm64/Veil.app/Contents/Resources/licenses && cp LICENSE licenses/* node_modules/electron/dist/LICENSES.chromium.html dist/Veil-darwin-arm64/Veil.app/Contents/Resources/licenses/ && codesign --force --deep --sign - \"dist/Veil-darwin-arm64/Veil.app\""
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
